@@ -1,7 +1,36 @@
 /** Vault lookups for the editor: spell notes and images. */
-import { FuzzySuggestModal, normalizePath, TFile, type App } from "obsidian";
+import { FuzzySuggestModal, normalizePath, TFile, type App, type SuggestModal } from "obsidian";
 import { buildSpellIndex, type SpellIndex, type SpellNote } from "./spells";
 import type { CatalogTrait } from "./traits";
+
+/** Results shown at first and added each time the list is scrolled to the bottom. */
+const PAGE = 50;
+
+/** Loads more results when the list is scrolled (or arrowed) to the bottom. */
+function loadMoreOnScroll(modal: SuggestModal<unknown>) {
+	modal.limit = PAGE;
+	let loading = false;
+	// A new search starts with one page again (capture: before the modal searches).
+	modal.inputEl.addEventListener("input", (evt) => evt.isTrusted && (modal.limit = PAGE), true);
+	const list = modal.resultContainerEl;
+	list.addEventListener("scroll", () => {
+		if (loading || list.scrollTop + list.clientHeight < list.scrollHeight - 40) return;
+		if (list.childElementCount < modal.limit) return; // everything is shown
+		loading = true;
+		const top = list.scrollTop;
+		const chooser = (modal as unknown as { chooser?: { selectedItem?: number; setSelectedItem?(i: number, evt?: unknown): void } }).chooser;
+		const selected = chooser?.selectedItem ?? 0;
+		modal.limit += PAGE;
+		modal.inputEl.dispatchEvent(new Event("input"));
+		// Keep the place in the list and the selected entry.
+		chooser?.setSelectedItem?.(selected);
+		list.scrollTop = top;
+		requestAnimationFrame(() => {
+			list.scrollTop = top;
+			loading = false;
+		});
+	});
+}
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp"]);
 
@@ -56,6 +85,7 @@ export class ImagePicker extends FuzzySuggestModal<TFile> {
 	) {
 		super(app);
 		this.setPlaceholder("Choose an image from the attachments");
+		loadMoreOnScroll(this);
 	}
 
 	getItems(): TFile[] {
@@ -89,7 +119,7 @@ export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
 	) {
 		super(app);
 		this.setPlaceholder(`Search ${label} of other creatures by name, creature or list`);
-		this.limit = 50;
+		loadMoreOnScroll(this);
 	}
 
 	getItems(): CatalogTrait[] {
