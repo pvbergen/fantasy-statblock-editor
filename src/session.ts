@@ -29,6 +29,17 @@ export class EditSession {
 	private toolbarEl: HTMLElement;
 	private editor: BlockEditor | null = null;
 	private readonly onClick = (evt: MouseEvent) => this.handleClick(evt);
+	/** Previews and saves re-render the statblock: restore selection and position. */
+	private readonly observer = new MutationObserver(() => {
+		if (this.rerenderFrame != null) return;
+		this.rerenderFrame = requestAnimationFrame(() => {
+			this.rerenderFrame = null;
+			if (!this.editor) return;
+			this.highlight(this.editor.block.id);
+			this.editor.rerendered();
+		});
+	});
+	private rerenderFrame: number | null = null;
 	/** Keeps the note editor from moving the cursor into the code block. */
 	private readonly onMouseDown = (evt: MouseEvent) => {
 		const target = evt.target as HTMLElement;
@@ -48,6 +59,7 @@ export class EditSession {
 		this.renderToolbar();
 		containerEl.addEventListener("click", this.onClick, true);
 		containerEl.addEventListener("mousedown", this.onMouseDown, true);
+		this.observer.observe(containerEl, { childList: true, subtree: true });
 	}
 
 	get name() {
@@ -186,6 +198,8 @@ export class EditSession {
 		const { containerEl } = this.context;
 		containerEl.removeEventListener("click", this.onClick, true);
 		containerEl.removeEventListener("mousedown", this.onMouseDown, true);
+		this.observer.disconnect();
+		if (this.rerenderFrame != null) cancelAnimationFrame(this.rerenderFrame);
 		containerEl.removeClass("sbe-editing");
 		this.toolbarEl.remove();
 	}

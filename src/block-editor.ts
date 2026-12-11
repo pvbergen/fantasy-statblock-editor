@@ -34,18 +34,27 @@ export class BlockEditor {
 	private fieldEditors: FieldEditor[] = [];
 	private readonly reposition = () => this.position();
 	private readonly onKey = (evt: KeyboardEvent) => this.handleKey(evt);
+	private readonly onEdit = () => this.schedulePreview();
+	private closed = false;
+	/** Live preview: changes are shown on the statblock before saving. */
+	private previewTimer: number | null = null;
+	private previewQueue: Promise<void> = Promise.resolve();
+	private shownChanges = "{}";
 
 	constructor(
 		readonly session: EditSession,
 		readonly block: LayoutBlock,
 		readonly fields: BlockFields,
 		readonly data: CreatureData,
-		readonly anchorEl: HTMLElement,
+		private anchorEl: HTMLElement,
 		readonly traitIndex: number | null
 	) {
 		this.el = document.body.createDiv("sbe-popover");
 		this.render();
 		this.position();
+		this.el.addEventListener("input", this.onEdit);
+		// Buttons (add, delete, move, "use …'s") change values too.
+		this.el.addEventListener("click", this.onEdit);
 		window.addEventListener("scroll", this.reposition, true);
 		window.addEventListener("resize", this.reposition);
 		// Capture on window: Esc also works when the focus is elsewhere, and
@@ -94,7 +103,32 @@ export class BlockEditor {
 	 * Beside the statblock if there's room (so the clicked line stays
 	 * visible), else below the clicked line, else above it.
 	 */
-	private position() {
+	/**
+	 * The statblock re-renders on preview and save, replacing the clicked
+	 * element: find the element of the same block (and trait) again.
+	 */
+	private currentAnchor(): HTMLElement {
+		if (this.anchorEl.isConnected) return this.anchorEl;
+		const container = this.session.context.containerEl;
+		const id = CSS.escape(this.block.id);
+		const block = `[data-statblock-block="${id}"]`;
+		const found =
+			(this.traitIndex != null
+				? container.querySelector<HTMLElement>(
+						`${block}[data-statblock-trait="${this.traitIndex}"], ${block} [data-statblock-trait="${this.traitIndex}"]`
+					)
+				: null) ?? container.querySelector<HTMLElement>(block);
+		if (found) this.anchorEl = found;
+		return this.anchorEl;
+	}
+
+	/** Called by the session after the statblock re-rendered. */
+	rerendered() {
+		if (!this.closed) this.position();
+	}
+
+	position() {
+		if (!this.currentAnchor().isConnected) return;
 		const margin = 8;
 		const gap = 12;
 		const rect = this.anchorEl.getBoundingClientRect();
@@ -155,7 +189,41 @@ export class BlockEditor {
 		return changes;
 	}
 
+	private schedulePreview() {
+		if (!this.session.context.preview) return;
+		if (this.previewTimer != null) window.clearTimeout(this.previewTimer);
+		this.previewTimer = window.setTimeout(() => {
+			this.previewTimer = null;
+			this.preview();
+		}, 200);
+	}
+
+	/** Shows the current input on the statblock (skips invalid input, e.g. YAML). */
+	private preview() {
+		if (this.closed) return;
+		let changes: Record<string, unknown>;
+		try {
+			changes = this.collectChanges();
+		} catch {
+			return;
+		}
+		this.showChanges(changes);
+	}
+
+	private showChanges(changes: Record<string, unknown> | null) {
+		const key = JSON.stringify(changes ?? {}, (_, v) => (v === undefined ? "__deleted__" : v));
+		if (key == this.shownChanges) return;
+		this.shownChanges = key;
+		const preview = this.session.context.preview;
+		if (!preview) return;
+		const empty = !changes || !Object.keys(changes).length;
+		this.previewQueue = this.previewQueue
+			.then(() => preview(empty ? null : changes))
+			.catch((e) => console.error("Fantasy Statblock Editor: preview failed", e));
+	}
+
 	async save() {
+		if (this.previewTimer != null) window.clearTimeout(this.previewTimer);
 		let changes: Record<string, unknown>;
 		try {
 			changes = this.collectChanges();
@@ -168,15 +236,23 @@ export class BlockEditor {
 			return;
 		}
 		try {
+			// Show the saved values right away; the statblock re-renders from
+			// the note once Fantasy Statblocks has read it.
+			this.showChanges(changes);
 			await this.session.write(changes);
-			this.close();
+			this.close(true);
 		} catch (e) {
 			console.error("Fantasy Statblock Editor: saving failed", e);
 			new Notice(`Couldn't save: ${(e as Error).message}`);
 		}
 	}
 
-	close() {
+	/** @param saved Keep the shown changes; otherwise the statblock is reset. */
+	close(saved = false) {
+		if (this.closed) return;
+		this.closed = true;
+		if (this.previewTimer != null) window.clearTimeout(this.previewTimer);
+		if (!saved) this.showChanges(null);
 		window.removeEventListener("scroll", this.reposition, true);
 		window.removeEventListener("resize", this.reposition);
 		window.removeEventListener("keydown", this.onKey, true);

@@ -42,6 +42,8 @@ export interface StatblockRenderContext {
 	sourcePath: string;
 	params: Record<string, unknown>;
 	containerEl: HTMLElement;
+	/** Re-renders with unsaved changes; `null` shows the saved state again. */
+	preview?: (changes: Record<string, unknown> | null) => Promise<void>;
 }
 
 export interface FantasyStatblocksApi {
