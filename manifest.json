@@ -1,0 +1,9 @@
+{
+	"id": "fantasy-statblock-editor",
+	"name": "Fantasy Statblock Editor",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.0",
+	"description": "Edit Fantasy Statblocks visually: click a part of a rendered statblock and change the frontmatter behind it.",
+	"author": "Philippe von Bergen",
+	"isDesktopOnly": true
+}

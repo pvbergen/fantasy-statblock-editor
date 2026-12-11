@@ -1,0 +1,60 @@
+/**
+ * The parts of the Fantasy Statblocks API and layout format this plugin uses.
+ * Kept local so the plugin builds without the Fantasy Statblocks sources.
+ */
+import type { Menu } from "obsidian";
+
+export type Creature = Record<string, unknown> & {
+	name?: string;
+	extends?: string | string[];
+	path?: string;
+};
+
+export interface LayoutBlock {
+	id: string;
+	type: string;
+	properties?: string[];
+	nested?: LayoutBlock[];
+	conditions?: { condition: string; nested: LayoutBlock[] }[];
+	/** Block type "layout": id of the nested layout. */
+	layout?: string;
+	heading?: string;
+	display?: string;
+	headers?: string[];
+	callback?: string;
+	code?: string;
+	text?: string;
+	diceCallback?: string;
+	conditioned?: boolean;
+}
+
+export interface Layout {
+	id: string;
+	name: string;
+	blocks: LayoutBlock[];
+}
+
+export interface StatblockRenderContext {
+	kind: "monster" | "item";
+	name: string;
+	source: Creature;
+	layout: Layout;
+	sourcePath: string;
+	params: Record<string, unknown>;
+	containerEl: HTMLElement;
+}
+
+export interface FantasyStatblocksApi {
+	registerMenuItems?(
+		callback: (menu: Menu, context: StatblockRenderContext) => void
+	): () => void;
+	getLayouts?(kind?: "monster" | "item"): Layout[];
+	getCreaturePath?(name: string): string | null;
+	getExtensions?(creature: Creature): Creature[];
+}
+
+declare global {
+	interface Window {
+		FantasyStatblocks?: FantasyStatblocksApi;
+	}
+}
