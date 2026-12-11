@@ -110,7 +110,7 @@ export class BlockEditor implements EditorHost {
 			(f) => f in data.own || hasValue(data.inherited[f]) || f in data.params
 		);
 		// Hit dice belong to hit points (average and range come from them).
-		if (dnd && shown.includes("hit_points") && !shown.includes("hit_dice")) shown.push("hit_dice");
+		if (dnd && (shown.includes("hp") || shown.includes("hit_points")) && !shown.includes("hit_dice")) shown.push("hit_dice");
 		for (const field of shown) add(field);
 		for (const editor of this.fieldEditors) editor.refresh?.();
 

@@ -9,7 +9,7 @@ Requires a Fantasy Statblocks build with the editor API (`registerMenuItems`, `o
 ## Usage
 
 1. Open the note in the **editing view** (Live Preview): its statblocks are editable right away (dashed outline and a toolbar). In the reading view, use the statblock's ⋮ menu → **Edit statblock**. The setting *Edit in the editing view* turns the automatic start off.
-2. Hover to see the parts you can edit, click one. An editor opens beside the statblock with the **stored fields** that part shows, not the rendered text: the type line opens `size`, `type`, `subtype` and `alignment`; the HP line opens `hit_points` (the field the note uses; the layout's own field is `hp`); the 2024 ability block opens `stats` and `saves`. Further fields a line's code reads (e.g. `legendary` for initiative) only appear when the note uses them.
+2. Hover to see the parts you can edit, click one. An editor opens beside the statblock with the **stored fields** that part shows, not the rendered text: the type line opens `size`, `type`, `subtype` and `alignment`; the HP line opens `hp` (or `hit_points` in notes that use it) and `hit_dice`; the 2024 ability block opens `stats` and `saves`. Further fields a line's code reads (e.g. `legendary` for initiative) only appear when the note uses them.
 3. **Enter** saves (only the fields you changed) and closes the editor, wherever the focus is in the editor; in multi-line fields Enter adds a line break and **Ctrl/Cmd+Enter** saves. **Esc** cancels. Changes show on the statblock while you type; Cancel/Esc shows the saved state again.
 4. **Empty parts** of the layout (e.g. HP without hit points, Bonus Actions, Legendary Actions) appear dimmed in their place while editing, so you can click and fill them in. (With an older Fantasy Statblocks without `setShowEmpty`, the toolbar has an **Add…** menu instead.)
 5. **Done** (or ⋮ → Stop editing) ends edit mode for that statblock.
@@ -33,7 +33,7 @@ On by default (settings *D&D 5e helpers* and *Add dice averages*). They suggest;
 
 - **Saves:** a checkbox per ability; checking fills in modifier + proficiency bonus (from CR). A *calc* link appears when a stored value differs from the calculation, e.g. after changing stats or CR. In the ability block, saves follow the stats you're typing.
 - **Skills:** listed with *Proficient*/*Expertise*; *Add skill…* adds one with its calculated value. Misspelled skills are flagged with a suggestion (*Atletics → Athletics*).
-- **Hit points:** hit dice for size and CON from a number of dice (18 → `18d8 + 72`), and `hit_points` from the hit dice in the vault's format `153 | 90 - 216` (average | range).
+- **Hit points:** hit dice for size and CON from a number of dice (18 → `18d8 + 72`), and `hp` from the hit dice in the vault's format `153 | 90 - 216` (average | range).
 - **Senses:** `passive Perception` from the Perception skill, else Wisdom.
 - **Actions and traits:** attack bonus and save DC per ability above the list; click one to insert it at the cursor. Spells show the spell save DC and attack bonus for Int/Wis/Cha.
 - **Dice averages:** when saving edited D&D traits and text blocks, `(2d10)` → `11 (2d10)` and `2d8 + 4` → `13 (2d8 + 4)` (rounded down like the books). Wrong averages are flagged with *Fix*. Dice in `inline code` (dice rollers), without a count (`d20`) and in Daggerheart fields (`dh_*`) are left alone.
@@ -69,7 +69,7 @@ Copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/f
 
 Noted during development; not needed for the first version.
 
-1. **Editable fields declared in the layout.** Field detection scans callback code. A block option like `editFields: ["hit_points"]` (and a way to mark computed values) would make it exact, e.g. for code that builds field names dynamically.
+1. **Editable fields declared in the layout.** Field detection scans callback code. A block option like `editFields: ["hp", "hit_dice"]` (and a way to mark computed values) would make it exact, e.g. for code that builds field names dynamically.
 2. ~~**Render event.**~~ Done: `api.onRender()` (used for edit mode in the editing view). Could also keep the selected block highlighted across re-renders.
 3. **Raw creature with path.** `getCreatureSource(name)` returning the unmerged definition and its note; the editor currently re-reads the note itself.
 4. **Items.** `ItemAPI` equivalents of `getCreaturePath`/`getExtensions`, if items get an editor later.

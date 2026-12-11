@@ -413,7 +413,7 @@ export class ValueEditor extends FieldBase {
 		const rules = this.host.rules();
 		const text = input.value;
 		if (rules) hints.push(...this.dndHints(text, rules, apply));
-		if (!["hit_points", "hit_dice"].includes(this.field)) {
+		if (!["hp", "hit_points", "hit_dice"].includes(this.field)) {
 			hints.push(...textHints(text, this.field, this.host, apply));
 		}
 		return hints;
@@ -424,6 +424,7 @@ export class ValueEditor extends FieldBase {
 		const host = this.host;
 		const norm = (s: string) => s.replace(/\s+/g, "");
 		switch (this.field) {
+			case "hp":
 			case "hit_points": {
 				const hp = hitPointsFrom(host.valueOf("hit_dice"));
 				if (hp && norm(hp) != norm(text)) {
