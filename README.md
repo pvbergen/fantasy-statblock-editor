@@ -39,6 +39,10 @@ On by default (settings *D&D 5e helpers* and *Add dice averages*). They suggest;
 - **Dice averages:** when saving edited D&D traits and text blocks, `(2d10)` → `11 (2d10)` and `2d8 + 4` → `13 (2d8 + 4)` (rounded down like the books). Wrong averages are flagged with *Fix*. Dice in `inline code` (dice rollers), without a count (`d20`) and in Daggerheart fields (`dh_*`) are left alone.
 - **Size and alignment** are dropdowns, **type** is a set of toggles for the creature types plus your own (e.g. `elf`). Values are written lowercase like the vault's notes (or in the note's casing), types as a list.
 - **Skills** are kept in alphabetical order when you add or rename one.
+- **Spells** you add or edit are linked to the spell notes when saving (setting *Spell notes*), in the books' format `[Fire Bolt](…/spells/fire-bolt-xphb.md)`. "Firebolt" finds "Fire Bolt"; the 2024 version wins if a spell exists twice. Spells without a note are listed.
+- **Images:** *Choose…* opens a search over the image folder (setting *Image folder*), newest first, with thumbnails; the editor shows a preview.
+- **Armor description** (`ac_class`, shown as "AC 18 (natural armor)") is always offered next to AC.
+- **Legendary** is calculated, not stored: Legendary Actions or a trait starting with "Legendary Resistance". The name editor says whether and why a creature counts as legendary. The layout marks it next to the name (see `scratch/layout-legendary.py` in the vault project).
 - **Template leftovers** like `XX`, `+X`, `YdZ`, `name 2` or `desc` are flagged.
 
 Existing formats are kept: saves and skills as `- CON: 7`, `- name: CON / desc: 7`, a map or text, in the note's order and casing.

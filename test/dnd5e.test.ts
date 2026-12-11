@@ -7,6 +7,7 @@ import {
 	diceRange,
 	hitDiceFor,
 	hitPointsFrom,
+	legendaryReason,
 	modifiers,
 	placeholdersIn,
 	proficiencyBonus,
@@ -108,4 +109,10 @@ test("suggests skills for typos and keeps the note's casing", async () => {
 	assert.equal(matchCase("Con", "STR"), "CON");
 	assert.equal(matchCase("Sleight of Hand", "perception"), "sleight of hand");
 	assert.equal(matchCase("Wis", "Dex"), "Wis");
+});
+
+test("legendary from Legendary Actions or a Legendary Resistance trait", () => {
+	assert.equal(legendaryReason([{ name: "Tail" }], []), "Legendary Actions");
+	assert.equal(legendaryReason([], [{ name: "Legendary Resistance (3/Day)" }]), "Legendary Resistance (3/Day)");
+	assert.equal(legendaryReason([], [{ name: "Pack Tactics" }]), null);
 });

@@ -355,3 +355,13 @@ export const CREATURE_TYPES = [
 	"Plant",
 	"Undead"
 ];
+
+/**
+ * Legendary creatures have Legendary Actions or a Legendary Resistance trait
+ * (Monster Manual 2024). `actions` and `traits` are the resolved lists.
+ */
+export function legendaryReason(actions: { name: string }[], traits: { name: string }[]): string | null {
+	if (actions.length) return "Legendary Actions";
+	const resistance = traits.find((t) => /^legendary resistance/i.test(String(t.name ?? "").trim()));
+	return resistance ? String(resistance.name) : null;
+}

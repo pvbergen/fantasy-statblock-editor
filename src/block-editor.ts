@@ -1,11 +1,14 @@
 /** The editor that opens next to a clicked block. */
 import { Notice, setIcon } from "obsidian";
 import { ChoiceEditor, SavesEditor, SkillsEditor, TypeEditor } from "./dnd-editors";
-import { modifiers, proficiencyBonus } from "./dnd5e";
+import { legendaryReason, modifiers, proficiencyBonus } from "./dnd5e";
 import { CheckboxEditor, TraitListEditor, ValueEditor, type EditorHost, type FieldEditor, type Rules } from "./field-editors";
 import { blockLabel, hasValue, shownFields, type BlockFields } from "./fields";
 import type { CreatureData, EditSession } from "./session";
+import type { SpellIndex } from "./spells";
+import { resolveTraits } from "./traits";
 import type { LayoutBlock } from "./types";
+import { ImagePicker, imageFiles, imageUrl, spellIndex } from "./vault";
 
 export class BlockEditor implements EditorHost {
 	readonly el: HTMLElement;
@@ -28,6 +31,38 @@ export class BlockEditor implements EditorHost {
 	setValue(field: string, value: string): boolean {
 		const editor = this.fieldEditors.find((e) => e.field == field && e.setValue);
 		return editor?.setValue!(value) ?? false;
+	}
+
+	private spellCache: SpellIndex | null | undefined;
+
+	spells(): SpellIndex | null {
+		if (this.spellCache === undefined) {
+			const folder = this.session.plugin.settings.spellFolder;
+			const index = folder ? spellIndex(this.session.plugin.app, folder) : null;
+			this.spellCache = index?.size ? index : null;
+		}
+		return this.spellCache;
+	}
+
+	chooseImage(onPick: (value: string) => void) {
+		const { app, settings } = this.session.plugin;
+		const files = imageFiles(app, settings.attachmentFolder);
+		if (!files.length) {
+			new Notice(`No images in "${settings.attachmentFolder || "the vault"}".`);
+			return;
+		}
+		new ImagePicker(app, files, (file) => onPick(`/${file.path}`)).open();
+	}
+
+	imageUrl(value: string): string | null {
+		return imageUrl(this.session.plugin.app, value, this.session.file.path);
+	}
+
+	/** Why the creature is legendary (calculated, not a field), or null. */
+	private legendary(): string | null {
+		const chain = [this.data.own, ...this.data.ancestors];
+		const names = (field: string) => resolveTraits(chain, field).map((t) => t.trait);
+		return legendaryReason(names("legendary_actions"), names("traits"));
 	}
 
 	insertText(text: string) {
@@ -122,7 +157,23 @@ export class BlockEditor implements EditorHost {
 		);
 		// Hit dice belong to hit points (average and range come from them).
 		if (dnd && (shown.includes("hp") || shown.includes("hit_points")) && !shown.includes("hit_dice")) shown.push("hit_dice");
+		if (dnd) {
+			// Legendary is calculated (Legendary Actions or Resistance), not edited.
+			const flag = shown.indexOf("legendary");
+			if (flag >= 0 && !(this.data.own.legendary != null)) shown.splice(flag, 1);
+			// The armor description belongs to AC.
+			if (shown.includes("ac") && !shown.includes("ac_class")) shown.splice(shown.indexOf("ac") + 1, 0, "ac_class");
+		}
 		for (const field of shown) add(field);
+		if (dnd && shown.includes("name")) {
+			const reason = this.legendary();
+			body.createDiv({
+				cls: "sbe-field-note sbe-legendary-note",
+				text: reason
+					? `Legendary (${reason}): marked next to the name, initiative uses twice the proficiency bonus.`
+					: "Not legendary. Add Legendary Actions or a Legendary Resistance trait to make it legendary."
+			});
+		}
 		for (const editor of this.fieldEditors) editor.refresh?.();
 
 		const footer = this.el.createDiv("sbe-popover-footer");

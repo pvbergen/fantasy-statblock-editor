@@ -11,13 +11,19 @@ interface Settings {
 	dnd5eHelpers: boolean;
 	/** Add averages to dice in D&D texts when saving: "(2d10)" → "11 (2d10)". */
 	diceAverages: boolean;
+	/** Spell notes to link spells to. */
+	spellFolder: string;
+	/** Where images for statblocks are picked from. */
+	attachmentFolder: string;
 }
 
 const DEFAULT_SETTINGS: Settings = {
 	readOnlyPaths: ["5-Compendium/Systems/DND-CLI/"],
 	editInEditingView: true,
 	dnd5eHelpers: true,
-	diceAverages: true
+	diceAverages: true,
+	spellFolder: "5-Compendium/Systems/DND-CLI/spells/",
+	attachmentFolder: "ZZ_Attachments/"
 };
 
 /** How long to wait for a rendered statblock to be attached to the page. */
@@ -212,6 +218,24 @@ class EditorSettingTab extends PluginSettingTab {
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.diceAverages).onChange(async (value) => {
 					this.plugin.settings.diceAverages = value;
+					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName("Spell notes")
+			.setDesc("Folder with spell notes. Spells you add are linked to them when saving. Empty: don't link.")
+			.addText((text) =>
+				text.setValue(this.plugin.settings.spellFolder).onChange(async (value) => {
+					this.plugin.settings.spellFolder = value.trim();
+					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName("Image folder")
+			.setDesc("Folder to choose statblock images from. Empty: the whole vault.")
+			.addText((text) =>
+				text.setValue(this.plugin.settings.attachmentFolder).onChange(async (value) => {
+					this.plugin.settings.attachmentFolder = value.trim();
 					await this.plugin.saveSettings();
 				})
 			);

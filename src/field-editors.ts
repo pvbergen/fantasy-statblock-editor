@@ -16,6 +16,7 @@ import {
 import { fieldLabel, hasValue } from "./fields";
 import type { CreatureData } from "./session";
 import { canSwap, planTraitRows, resolveTraits, rowsFor, type TraitRow } from "./traits";
+import { linkSpellEntries, type SpellIndex } from "./spells";
 import type { Creature, LayoutBlock } from "./types";
 import {
 	ABILITIES,
@@ -57,6 +58,12 @@ export interface EditorHost {
 	insertText(text: string): void;
 	/** Sets the input of another field shown in this editor; false if it isn't shown. */
 	setValue(field: string, value: string): boolean;
+	/** Spell notes to link to; null if linking is off. */
+	spells(): SpellIndex | null;
+	/** Opens the image picker; the value is written like the vault's notes ("/folder/file.png"). */
+	chooseImage(onPick: (value: string) => void): void;
+	/** Preview URL of an image value, or null. */
+	imageUrl(value: string): string | null;
 }
 
 export interface FieldEditor {
@@ -282,6 +289,11 @@ export class ValueEditor extends FieldBase {
 
 	constructor(parent: HTMLElement, host: EditorHost, field: string) {
 		super(parent, host, field);
+		if (field == "image" || host.block.type == "image") {
+			this.renderImage();
+			this.finish();
+			return;
+		}
 		switch (fieldKind(field, host.block, this.initial)) {
 			case "stats":
 				this.renderStats();
@@ -315,6 +327,33 @@ export class ValueEditor extends FieldBase {
 		if (input instanceof HTMLTextAreaElement) autosize(input);
 		this.textInput = input;
 		this.reader = () => parseScalar(input.value, this.initial);
+	}
+
+	/** Image path with a picker and a preview. */
+	private renderImage() {
+		const row = this.inputEl.createDiv("sbe-image");
+		const input = row.createEl("input", { type: "text" });
+		input.value = this.initial == null ? "" : String(this.initial);
+		input.placeholder = "/ZZ_Attachments/… or URL";
+		this.textInput = input;
+		const choose = row.createEl("button", { text: "Choose…" });
+		choose.addEventListener("click", (evt) => {
+			evt.preventDefault();
+			this.host.chooseImage((value) => {
+				setInput(input, value);
+				input.focus();
+			});
+		});
+		const preview = this.inputEl.createDiv("sbe-image-preview");
+		const update = () => {
+			preview.empty();
+			const url = input.value.trim() ? this.host.imageUrl(input.value) : null;
+			if (url) preview.createEl("img", { attr: { src: url } });
+			else if (input.value.trim()) preview.createDiv({ cls: "sbe-hint is-warning", text: "Image not found in the vault." });
+		};
+		input.addEventListener("input", update);
+		update();
+		this.reader = () => (input.value.trim() ? input.value.trim() : this.initial === "" ? "" : undefined);
 	}
 
 	private renderLines() {
@@ -415,7 +454,35 @@ export class ValueEditor extends FieldBase {
 		return true;
 	}
 
+	private isSpells() {
+		return this.field == "spells" || this.host.block.type == "spells";
+	}
+
+	/** Spells in edited or new entries get links; untouched entries stay. */
+	private linkSpells(value: unknown) {
+		const index = this.host.spells();
+		if (!index || !this.isSpells()) return null;
+		const before = Array.isArray(this.initial) ? this.initial.map((e) => JSON.stringify(e)) : [];
+		return linkSpellEntries(value, index, (i) => Array.isArray(value) && before.includes(JSON.stringify(value[i])));
+	}
+
 	hints(): Hint[] {
+		if (this.isSpells()) {
+			let value: unknown;
+			try {
+				value = this.read();
+			} catch {
+				return [];
+			}
+			const result = this.linkSpells(value);
+			if (!result) return [];
+			const hints: Hint[] = [];
+			if (result.linked.length) hints.push({ text: `Linked on save: ${[...new Set(result.linked)].join(", ")}` });
+			if (result.unknown.length) {
+				hints.push({ text: `No spell note found: ${[...new Set(result.unknown)].join(", ")}`, warn: true });
+			}
+			return hints;
+		}
 		const input = this.textInput;
 		if (!input) return [];
 		const apply = (value: string) => setInput(input, value);
@@ -491,8 +558,10 @@ export class ValueEditor extends FieldBase {
 		return [];
 	}
 
-	/** Adds dice averages to D&D text fields of text blocks when saving. */
+	/** Adds dice averages to D&D text fields of text blocks and spell links when saving. */
 	protected finalize(value: unknown): unknown {
+		const spells = this.linkSpells(value);
+		if (spells) return spells.value;
 		if (
 			typeof value == "string" &&
 			this.host.addAverages &&
@@ -722,7 +791,9 @@ export class CheckboxEditor extends FieldBase {
 		const label = this.inputEl.createEl("label", { cls: "sbe-checkbox" });
 		this.box = label.createEl("input", { type: "checkbox" });
 		this.box.checked = isTrue(this.initial);
-		label.appendText(field == "legendary" ? " Legendary: initiative uses twice the proficiency bonus" : " Yes");
+		label.appendText(
+			field == "legendary" ? " Old flag: legendary is now calculated from Legendary Actions or Resistance. Uncheck to remove it." : " Yes"
+		);
 		this.box.addEventListener("change", () => this.box.dispatchEvent(new Event("input", { bubbles: true })));
 		this.finish();
 	}

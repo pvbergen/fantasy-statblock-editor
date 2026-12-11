@@ -366,3 +366,37 @@ button.sbe-type.is-active {
 .sbe-choice {
 	width: 100%;
 }
+
+/* Image picker */
+.sbe-image {
+	display: flex;
+	gap: var(--size-4-2);
+}
+.sbe-image input {
+	flex: 1;
+}
+.sbe-image-preview img {
+	margin-top: var(--size-4-2);
+	max-width: 100%;
+	max-height: 160px;
+	border-radius: var(--radius-s);
+}
+.sbe-image-suggestion {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3);
+}
+.sbe-image-suggestion img {
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+	border-radius: var(--radius-s);
+	flex: none;
+}
+.sbe-image-suggestion-path {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sbe-legendary-note {
+	margin-top: var(--size-4-2);
+}
