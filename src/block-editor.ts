@@ -1,6 +1,6 @@
 /** The editor that opens next to a clicked block. */
 import { Notice, parseYaml, setIcon, stringifyYaml } from "obsidian";
-import { blockLabel, fieldLabel, hasValue } from "./fields";
+import { blockLabel, fieldLabel, hasValue, splitByUse, type BlockFields } from "./fields";
 import type { CreatureData, EditSession } from "./session";
 import { applyTraitRows, canSwap, resolveTraits, rowsFor, type TraitRow } from "./traits";
 import type { Creature, LayoutBlock } from "./types";
@@ -38,7 +38,7 @@ export class BlockEditor {
 	constructor(
 		readonly session: EditSession,
 		readonly block: LayoutBlock,
-		readonly fields: string[],
+		readonly fields: BlockFields,
 		readonly data: CreatureData,
 		readonly anchorEl: HTMLElement,
 		readonly traitIndex: number | null
@@ -62,12 +62,24 @@ export class BlockEditor {
 
 		const body = this.el.createDiv("sbe-popover-body");
 		const traitField = this.block.type == "traits" ? this.block.properties?.[0] : undefined;
-		for (const field of this.fields) {
-			if (field == traitField) {
-				this.fieldEditors.push(new TraitListEditor(body, this, field));
-			} else {
-				this.fieldEditors.push(new ValueEditor(body, this, field));
-			}
+		const add = (parent: HTMLElement, field: string) =>
+			this.fieldEditors.push(
+				field == traitField ? new TraitListEditor(parent, this, field) : new ValueEditor(parent, this, field)
+			);
+		const { data } = this;
+		const { main, more } = splitByUse(
+			this.fields,
+			(f) => f in data.own || hasValue(data.inherited[f]) || f in data.params
+		);
+		for (const field of main) add(body, field);
+		if (more.length) {
+			// Fields the line's code also reads, e.g. `hp` when the note uses `hit_points`.
+			const details = body.createEl("details", { cls: "sbe-secondary" });
+			details.createEl("summary", {
+				text: `Also used for this line: ${more.map(fieldLabel).join(", ")}`
+			});
+			const inner = details.createDiv("sbe-secondary-fields");
+			for (const field of more) add(inner, field);
 		}
 
 		const footer = this.el.createDiv("sbe-popover-footer");
@@ -85,18 +97,37 @@ export class BlockEditor {
 		this.el.querySelector(".sbe-trait.is-target")?.scrollIntoView({ block: "nearest" });
 	}
 
+	/**
+	 * Beside the statblock if there's room (so the clicked line stays
+	 * visible), else below the clicked line, else above it.
+	 */
 	private position() {
+		const margin = 8;
+		const gap = 12;
 		const rect = this.anchorEl.getBoundingClientRect();
+		const statblock =
+			this.anchorEl.closest(".obsidian-statblock-plugin")?.getBoundingClientRect() ??
+			this.session.context.containerEl.getBoundingClientRect();
 		const width = this.el.offsetWidth;
 		const height = this.el.offsetHeight;
-		const margin = 8;
-		let left = rect.right + 12;
-		if (left + width > window.innerWidth - margin) left = rect.left - width - 12;
-		if (left < margin) left = Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin);
-		let top = rect.top;
-		if (top + height > window.innerHeight - margin) top = window.innerHeight - height - margin;
-		this.el.style.left = `${Math.max(margin, left)}px`;
-		this.el.style.top = `${Math.max(margin, top)}px`;
+		const clampTop = (top: number) => Math.min(Math.max(margin, top), window.innerHeight - height - margin);
+		let left: number;
+		let top: number;
+		if (statblock.right + gap + width <= window.innerWidth - margin) {
+			left = statblock.right + gap;
+			top = clampTop(rect.top);
+		} else if (statblock.left - gap - width >= margin) {
+			left = statblock.left - gap - width;
+			top = clampTop(rect.top);
+		} else {
+			left = Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin);
+			const below = rect.bottom + gap;
+			const above = rect.top - gap - height;
+			top = below + height <= window.innerHeight - margin || above < margin ? below : above;
+			top = Math.max(margin, top);
+		}
+		this.el.style.left = `${left}px`;
+		this.el.style.top = `${top}px`;
 	}
 
 	private handleKey(evt: KeyboardEvent) {
@@ -283,10 +314,12 @@ class ValueEditor implements FieldEditor {
 				key.value = row.key;
 				key.placeholder = spells ? "Level (optional)" : "Key";
 				key.addEventListener("input", () => (row.key = key.value));
-				const value = rowEl.createEl("textarea", { cls: "sbe-entry-value sbe-autosize" });
+				const value = spells
+					? rowEl.createEl("textarea", { cls: "sbe-entry-value sbe-autosize" })
+					: rowEl.createEl("input", { type: "text", cls: "sbe-entry-value" });
 				value.value = row.value;
 				value.placeholder = spells ? "Spells, or intro text without level" : "Value";
-				autosize(value);
+				if (value instanceof HTMLTextAreaElement) autosize(value);
 				value.addEventListener("input", () => (row.value = value.value));
 				const remove = rowEl.createDiv("clickable-icon sbe-entry-remove");
 				setIcon(remove, "trash-2");

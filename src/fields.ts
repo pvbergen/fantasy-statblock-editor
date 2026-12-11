@@ -73,6 +73,12 @@ export function fieldsInCode(code: string | undefined): string[] {
 	return [...read].filter((f) => !assigned.has(f));
 }
 
+/** Fields that layout code assigns anywhere (`monster.pb = …`): computed, not data. */
+export function assignedInCode(code: string | undefined): string[] {
+	if (!code) return [];
+	return [...code.matchAll(ACCESS)].filter((m) => m[4]).map((m) => m[1] ?? m[3]);
+}
+
 /** Text of a block with `{{monster.field}}` placeholders. */
 function fieldsInTemplate(text: string | undefined): string[] {
 	if (!text) return [];
@@ -102,6 +108,54 @@ export function fieldsOfBlock(block: LayoutBlock, layouts: Layout[]): string[] {
 	return [...new Set(fields)].filter((f) => f.length);
 }
 
+export interface BlockFields {
+	/** Fields the block is about: its properties, or what its code reads if it has none. */
+	primary: string[];
+	/** Further fields its code reads that no other block edits. */
+	secondary: string[];
+}
+
+/**
+ * Splits a block's fields for the editor. Fields edited by another block
+ * (its properties, or what a property-less JavaScript block reads) and
+ * fields computed by layout code are left out of `secondary`.
+ */
+export function editableFields(block: LayoutBlock, layout: Layout, layouts: Layout[]): BlockFields {
+	const leaves = leafBlocks(layout.blocks, layouts);
+	const computed = new Set<string>();
+	for (const leaf of leaves) {
+		for (const code of [leaf.callback, leaf.code, leaf.diceCallback]) {
+			for (const field of assignedInCode(code)) computed.add(field);
+		}
+	}
+	const all = fieldsOfBlock(block, layouts).filter((f) => !computed.has(f));
+	const own = (block.properties ?? []).filter((f) => !computed.has(f));
+	const primary = own.length ? own : all;
+	const isPrimary = (b: LayoutBlock) => b.id == block.id || (block.type != "javascript" && leafBlocks([block], layouts).some((l) => l.id == b.id));
+	const elsewhere = new Set<string>();
+	for (const leaf of leaves) {
+		if (isPrimary(leaf)) continue;
+		const props = leaf.properties ?? [];
+		const fields = props.length ? props : leaf.type == "javascript" ? fieldsOfBlock(leaf, layouts) : [];
+		for (const field of fields) elsewhere.add(field);
+	}
+	const secondary = all.filter((f) => !primary.includes(f) && !elsewhere.has(f));
+	return { primary, secondary };
+}
+
+/**
+ * Main fields: those the creature uses (`used`: a key in its note, even
+ * empty, an inherited value or a code block parameter), e.g. `hit_points`
+ * instead of the layout's `hp`. The block's own fields are the fallback if
+ * it uses none. The rest is shown collapsed.
+ */
+export function splitByUse(fields: BlockFields, used: (field: string) => boolean): { main: string[]; more: string[] } {
+	const all = [...fields.primary, ...fields.secondary];
+	let main = all.filter(used);
+	if (!main.length) main = fields.primary.length ? fields.primary : fields.secondary;
+	return { main, more: all.filter((f) => !main.includes(f)) };
+}
+
 /** Readable name of a field: `damage_immunities` → "Damage immunities". */
 export function fieldLabel(field: string): string {
 	const known: Record<string, string> = {
@@ -114,20 +168,26 @@ export function fieldLabel(field: string): string {
 		dh_desc: "Description"
 	};
 	if (known[field]) return known[field];
-	const words = field.replace(/^dh_/, "").replace(/[_-]+/g, " ").trim();
+	const words = field
+		.replace(/^dh_/, "")
+		.replace(/([a-z])([A-Z])/g, "$1 $2")
+		.replace(/[_-]+/g, " ")
+		.trim()
+		.toLowerCase();
 	return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** Readable name of a block, for the editor's title and the "Add" menu. */
 export function blockLabel(block: LayoutBlock, layouts: Layout[]): string {
-	if (block.heading) return block.heading;
-	if (block.display) return block.display;
+	const tidy = (text: string) => text.trim().replace(/:$/, "");
+	if (block.heading?.trim()) return tidy(block.heading);
+	if (block.display?.trim()) return tidy(block.display);
 	if (block.type == "heading" && block.properties?.includes("name")) return "Name";
 	if (block.type == "subheading") return "Type line";
 	if (block.type == "table" && block.properties?.includes("stats")) return "Ability scores";
 	const fields = fieldsOfBlock(block, layouts);
 	if (fields.includes("stats")) return "Ability scores";
-	return fields.length ? fields.map(fieldLabel).join(", ") : block.type;
+	return fields.length ? [...new Set(fields.map(fieldLabel))].join(", ") : block.type;
 }
 
 /** True if a value would be shown (Fantasy Statblocks' notion of "set"). */
@@ -152,8 +212,7 @@ export function hiddenBlocks(
 ): LayoutBlock[] {
 	return leafBlocks(layout.blocks, layouts).filter((block) => {
 		if (visibleIds.has(block.id)) return false;
-		if (block.type == "javascript" && !fieldsOfBlock(block, layouts).length) return false;
-		const fields = fieldsOfBlock(block, layouts);
+		const fields = editableFields(block, layout, layouts).primary;
 		if (!fields.length) return false;
 		return !fields.some((f) => hasValue(resolved[f]));
 	});

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockLabel, fieldsInCode, fieldsOfBlock, findBlock, hiddenBlocks } from "../src/fields";
+import { blockLabel, editableFields, fieldsInCode, fieldsOfBlock, findBlock, hiddenBlocks, splitByUse } from "../src/fields";
 import type { Layout } from "../src/types";
 
 const layout: Layout = {
@@ -60,6 +60,41 @@ test("hidden blocks: empty, not visible, with data fields", () => {
 	const hidden = hiddenBlocks(layout, layouts, { name: "Wolf", hp: 11 }, new Set(["h", "hp", "js2"]));
 	assert.deepEqual(
 		hidden.map((b) => b.id),
-		["t"]
+		["t", "x"]
 	);
+});
+
+test("editable fields: own properties first, others' fields and computed ones left out", () => {
+	const l: Layout = {
+		id: "l",
+		name: "L",
+		blocks: [
+			{ id: "pb", type: "javascript", code: "monster.pb = 2;" },
+			{ id: "abilities", type: "javascript", code: "return monster.stats + monster.saves" },
+			{ id: "cr", type: "property", properties: ["cr"] },
+			{
+				id: "init",
+				type: "property",
+				properties: ["initiative"],
+				callback: "monster.initiative ?? monster.stats[1] + monster.pb + monster.cr + monster.legendary"
+			},
+			{ id: "hp", type: "property", properties: ["hp"], callback: "monster.hit_points ?? monster.hp" }
+		]
+	};
+	const fields = (id: string) => editableFields(findBlock(l.blocks, id, [l])!, l, [l]);
+	assert.deepEqual(fields("init"), { primary: ["initiative"], secondary: ["legendary"] });
+	assert.deepEqual(fields("abilities"), { primary: ["stats", "saves"], secondary: [] });
+	assert.deepEqual(fields("hp"), { primary: ["hp"], secondary: ["hit_points"] });
+});
+
+test("fields the creature uses come first", () => {
+	const hp = { primary: ["hp"], secondary: ["hit_points", "hit_dice"] };
+	assert.deepEqual(splitByUse(hp, (f) => f == "hit_points"), { main: ["hit_points"], more: ["hp", "hit_dice"] });
+	assert.deepEqual(splitByUse(hp, () => false), { main: ["hp"], more: ["hit_points", "hit_dice"] });
+});
+
+test("labels are tidy", () => {
+	assert.equal(blockLabel({ id: "a", type: "property", properties: ["m"], display: "Motives & Tactics:" }, []), "Motives & Tactics");
+	assert.equal(blockLabel({ id: "b", type: "text", properties: ["spellsNotes"], heading: "" }, []), "Spells notes");
+	assert.equal(blockLabel({ id: "c", type: "text", properties: ["dh_desc"], callback: "monster.description" }, []), "Description");
 });

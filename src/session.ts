@@ -4,7 +4,7 @@
  */
 import { Menu, Notice, TFile, getFrontMatterInfo, parseYaml, setIcon } from "obsidian";
 import type StatblockEditorPlugin from "./main";
-import { blockLabel, fieldsOfBlock, findBlock, hasValue, hiddenBlocks } from "./fields";
+import { blockLabel, editableFields, findBlock, hasValue, hiddenBlocks } from "./fields";
 import { BlockEditor } from "./block-editor";
 import type { Creature, Layout, LayoutBlock, StatblockRenderContext } from "./types";
 import { applyChanges } from "./values";
@@ -108,8 +108,8 @@ export class EditSession {
 
 	async openEditor(block: LayoutBlock, anchorEl: HTMLElement, traitIndex: number | null = null) {
 		this.closeEditor();
-		const fields = fieldsOfBlock(block, this.layouts);
-		if (!fields.length) {
+		const fields = editableFields(block, this.context.layout, this.layouts);
+		if (!fields.primary.length && !fields.secondary.length) {
 			new Notice(
 				`"${blockLabel(block, this.layouts)}" doesn't show any frontmatter field the editor can find. Edit it in the frontmatter.`
 			);
