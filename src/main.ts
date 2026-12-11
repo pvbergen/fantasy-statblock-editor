@@ -5,16 +5,22 @@ import type { FantasyStatblocksApi, StatblockRenderContext } from "./types";
 interface Settings {
 	/** Notes under these folders are never edited (e.g. imported books). */
 	readOnlyPaths: string[];
+	/** Start edit mode for statblocks in the editing view (Live Preview). */
+	editInEditingView: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
-	readOnlyPaths: ["5-Compendium/Systems/DND-CLI/"]
+	readOnlyPaths: ["5-Compendium/Systems/DND-CLI/"],
+	editInEditingView: true
 };
+
+/** How long to wait for a rendered statblock to be attached to the page. */
+const ATTACH_TIMEOUT_MS = 3000;
 
 export default class StatblockEditorPlugin extends Plugin {
 	settings: Settings = DEFAULT_SETTINGS;
 	private sessions = new Set<EditSession>();
-	private unregisterMenu: (() => void) | null = null;
+	private disconnect: (() => void)[] = [];
 
 	get api(): FantasyStatblocksApi | undefined {
 		return window.FantasyStatblocks;
@@ -32,33 +38,72 @@ export default class StatblockEditorPlugin extends Plugin {
 		);
 	}
 
+	private connectedApi: FantasyStatblocksApi | null = null;
+
+	/** (Re)connects to Fantasy Statblocks; it gets a new API object when reloaded. */
 	private connect(warn: boolean) {
-		if (this.unregisterMenu) return;
 		const api = this.api;
-		if (!api?.registerMenuItems) {
+		if (api && api == this.connectedApi) return;
+		for (const fn of this.disconnect) fn();
+		this.disconnect = [];
+		this.connectedApi = null;
+		if (!api?.registerMenuItems || !api.onRender) {
 			if (warn) {
 				new Notice(
-					"Fantasy Statblock Editor needs a Fantasy Statblocks version with the editor API (registerMenuItems)."
+					"Fantasy Statblock Editor needs a Fantasy Statblocks version with the editor API (registerMenuItems, onRender)."
 				);
 			}
 			return;
 		}
-		this.unregisterMenu = api.registerMenuItems((menu, context) => {
-			if (context.kind != "monster") return;
-			const session = this.sessionFor(context.containerEl);
-			menu.addItem((item) =>
-				item
-					.setTitle(session ? "Stop editing" : "Edit statblock")
-					.setIcon(session ? "check" : "pencil")
-					.onClick(() => (session ? this.endSession(session) : this.startSession(context)))
-			);
-		});
+		this.disconnect.push(
+			api.registerMenuItems((menu, context) => {
+				if (context.kind != "monster") return;
+				const session = this.sessionFor(context.containerEl);
+				menu.addItem((item) =>
+					item
+						.setTitle(session ? "Stop editing" : "Edit statblock")
+						.setIcon(session ? "check" : "pencil")
+						.onClick(() => (session ? this.endSession(session) : this.startSession(context, false)))
+				);
+			}),
+			api.onRender((context) => this.onRendered(context))
+		);
+		this.connectedApi = api;
 	}
 
 	onunload() {
-		this.unregisterMenu?.();
-		for (const session of this.sessions) session.destroy();
-		this.sessions.clear();
+		for (const fn of this.disconnect) fn();
+		this.disconnect = [];
+		this.connectedApi = null;
+		for (const session of [...this.sessions]) this.endSession(session);
+	}
+
+	/**
+	 * Starts edit mode for statblocks rendered in the editing view. Ends it
+	 * when the statblock is removed (re-render, note closed).
+	 */
+	private onRendered(context: StatblockRenderContext): () => void {
+		let cancelled = false;
+		if (context.kind == "monster" && this.settings.editInEditingView) {
+			// The block is rendered before it's attached to the page.
+			const started = Date.now();
+			const check = () => {
+				if (cancelled) return;
+				if (!context.containerEl.isConnected) {
+					if (Date.now() - started < ATTACH_TIMEOUT_MS) window.setTimeout(check, 50);
+					return;
+				}
+				if (isInEditingView(context.containerEl) && !this.sessionFor(context.containerEl)) {
+					this.startSession(context, true);
+				}
+			};
+			check();
+		}
+		return () => {
+			cancelled = true;
+			const session = this.sessionFor(context.containerEl);
+			if (session) this.endSession(session);
+		};
 	}
 
 	private sessionFor(containerEl: HTMLElement) {
@@ -72,26 +117,29 @@ export default class StatblockEditorPlugin extends Plugin {
 		});
 	}
 
-	startSession(context: StatblockRenderContext) {
+	/**
+	 * @param automatic Started because the note is in the editing view:
+	 *   statblocks that can't be edited are skipped silently.
+	 */
+	startSession(context: StatblockRenderContext, automatic: boolean) {
+		const notice = (text: string) => {
+			if (!automatic) new Notice(text);
+		};
 		const name = String(context.params.creature ?? context.params.monster ?? context.name);
 		const path = this.api?.getCreaturePath?.(name);
 		if (!path) {
-			new Notice(
-				`"${name}" isn't defined in a note (it's in the code block or the plugin settings), so it can't be edited here.`
-			);
+			notice(`"${name}" isn't defined in a note (it's in the code block or the plugin settings), so it can't be edited here.`);
 			return;
 		}
 		if (this.isReadOnly(path)) {
-			new Notice(`"${name}" comes from ${path}, which is read-only. Make a note that extends it instead.`);
+			notice(`"${name}" comes from ${path}, which is read-only. Make a note that extends it instead.`);
 			return;
 		}
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) {
-			new Notice(`Couldn't find the note of "${name}" (${path}).`);
+			notice(`Couldn't find the note of "${name}" (${path}).`);
 			return;
 		}
-		// One editing statblock at a time keeps clicks and popovers unambiguous.
-		for (const session of [...this.sessions]) this.endSession(session);
 		this.sessions.add(new EditSession(this, context, file));
 	}
 
@@ -100,9 +148,21 @@ export default class StatblockEditorPlugin extends Plugin {
 		this.sessions.delete(session);
 	}
 
+	/** Only one editor is open at a time, across all statblocks. */
+	closeEditors(except?: EditSession) {
+		for (const session of this.sessions) {
+			if (session != except) session.closeEditor();
+		}
+	}
+
 	async saveSettings() {
 		await this.saveData(this.settings);
 	}
+}
+
+/** Live Preview or source mode, not the reading view or an embed in it. */
+function isInEditingView(el: HTMLElement) {
+	return el.closest(".markdown-source-view") != null && el.closest(".markdown-reading-view, .markdown-preview-view") == null;
 }
 
 class EditorSettingTab extends PluginSettingTab {
@@ -116,6 +176,17 @@ class EditorSettingTab extends PluginSettingTab {
 	display() {
 		const { containerEl } = this;
 		containerEl.empty();
+		new Setting(containerEl)
+			.setName("Edit in the editing view")
+			.setDesc(
+				"Statblocks in notes open in the editing view (Live Preview) are editable right away. In the reading view, use ⋮ → Edit statblock."
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.editInEditingView).onChange(async (value) => {
+					this.plugin.settings.editInEditingView = value;
+					await this.plugin.saveSettings();
+				})
+			);
 		new Setting(containerEl)
 			.setName("Read-only folders")
 			.setDesc(

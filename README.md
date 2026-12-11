@@ -4,15 +4,15 @@ Edit [Fantasy Statblocks](https://github.com/javalent/fantasy-statblocks) visual
 
 Desktop only. Monsters only for now (D&D and Daggerheart layouts); items are easier to manage in the frontmatter.
 
-Requires a Fantasy Statblocks build with the editor API (`registerMenuItems`, `getLayouts`, `getCreaturePath`, `getExtensions` and the `data-statblock-*` attributes), see [pvbergen/fantasy-statblocks](https://github.com/pvbergen/fantasy-statblocks) branch `feature/itemary`.
+Requires a Fantasy Statblocks build with the editor API (`registerMenuItems`, `onRender`, `getLayouts`, `getCreaturePath`, `getExtensions` and the `data-statblock-*` attributes), see [pvbergen/fantasy-statblocks](https://github.com/pvbergen/fantasy-statblocks) branch `feature/itemary`.
 
 ## Usage
 
-1. Open the ⋮ menu of a statblock → **Edit statblock**. The statblock gets a dashed outline and a toolbar.
-2. Hover to see the parts you can edit, click one. An editor opens next to it with the **stored fields** that part shows, not the rendered text: the type line opens `size`, `type`, `subtype` and `alignment`; the HP line opens `hit_points`; the 2024 ability block opens `stats` and `saves`.
-3. **Save** (Ctrl/Cmd+Enter) writes only the fields you changed to the creature's note. The statblock re-renders. **Esc** cancels.
+1. Open the note in the **editing view** (Live Preview): its statblocks are editable right away (dashed outline and a toolbar). In the reading view, use the statblock's ⋮ menu → **Edit statblock**. The setting *Edit in the editing view* turns the automatic start off.
+2. Hover to see the parts you can edit, click one. An editor opens beside the statblock with the **stored fields** that part shows, not the rendered text: the type line opens `size`, `type`, `subtype` and `alignment`; the HP line opens `hit_points` (the field the note uses; the layout's own field is `hp`); the 2024 ability block opens `stats` and `saves`. Further fields a line's code reads (e.g. `legendary` for initiative) only appear when the note uses them.
+3. **Enter** saves (only the fields you changed) and closes the editor; **Shift+Enter** adds a line break in multi-line fields; **Esc** cancels. The statblock re-renders.
 4. **Add…** in the toolbar lists the parts of the layout that are hidden because their fields are empty (e.g. Bonus Actions, Legendary Actions), so you can fill them in.
-5. **Done** (or ⋮ → Stop editing) ends edit mode.
+5. **Done** (or ⋮ → Stop editing) ends edit mode for that statblock.
 
 ### Inherited values (`extends`)
 
@@ -56,7 +56,7 @@ Copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/f
 Noted during development; not needed for the first version.
 
 1. **Editable fields declared in the layout.** Field detection scans callback code. A block option like `editFields: ["hit_points"]` (and a way to mark computed values) would make it exact, e.g. for code that builds field names dynamically.
-2. **Render event.** An event after a statblock (re-)rendered, with its context. The editor could then confirm a save took effect and keep the selected block highlighted across re-renders.
+2. ~~**Render event.**~~ Done: `api.onRender()` (used for edit mode in the editing view). Could also keep the selected block highlighted across re-renders.
 3. **Raw creature with path.** `getCreatureSource(name)` returning the unmerged definition and its note; the editor currently re-reads the note itself.
 4. **Items.** `ItemAPI` equivalents of `getCreaturePath`/`getExtensions`, if items get an editor later.
 5. **Spell entries.** Tag rendered spell lines with their index (like `data-statblock-trait`), to jump to the clicked line.

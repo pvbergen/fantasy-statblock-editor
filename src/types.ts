@@ -48,6 +48,8 @@ export interface FantasyStatblocksApi {
 	registerMenuItems?(
 		callback: (menu: Menu, context: StatblockRenderContext) => void
 	): () => void;
+	/** Called for every rendered block; the returned function when it's removed. */
+	onRender?(callback: (context: StatblockRenderContext) => void | (() => void)): () => void;
 	getLayouts?(kind?: "monster" | "item"): Layout[];
 	getCreaturePath?(name: string): string | null;
 	getExtensions?(creature: Creature): Creature[];

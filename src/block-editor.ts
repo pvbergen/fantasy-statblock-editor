@@ -48,7 +48,9 @@ export class BlockEditor {
 		this.position();
 		window.addEventListener("scroll", this.reposition, true);
 		window.addEventListener("resize", this.reposition);
-		this.el.addEventListener("keydown", this.onKey);
+		// Capture on window: Esc also works when the focus is elsewhere, and
+		// Obsidian doesn't get the keys first.
+		window.addEventListener("keydown", this.onKey, true);
 		this.focusFirst();
 	}
 
@@ -74,7 +76,7 @@ export class BlockEditor {
 		for (const field of shown) add(body, field);
 
 		const footer = this.el.createDiv("sbe-popover-footer");
-		footer.createSpan({ cls: "sbe-popover-keys", text: "Ctrl+Enter saves · Esc cancels" });
+		footer.createSpan({ cls: "sbe-popover-keys", text: "Enter saves · Shift+Enter new line · Esc cancels" });
 		const cancel = footer.createEl("button", { text: "Cancel" });
 		cancel.addEventListener("click", () => this.close());
 		const save = footer.createEl("button", { text: "Save", cls: "mod-cta" });
@@ -121,15 +123,27 @@ export class BlockEditor {
 		this.el.style.top = `${top}px`;
 	}
 
+	/**
+	 * Enter saves, Esc cancels. Shift+Enter adds a line break in multi-line
+	 * fields; Enter on a button presses it. Enter only counts inside the
+	 * editor, so typing in the note isn't affected.
+	 */
 	private handleKey(evt: KeyboardEvent) {
-		if (evt.key == "Enter" && (evt.ctrlKey || evt.metaKey)) {
-			evt.preventDefault();
-			this.save();
-		} else if (evt.key == "Escape") {
+		if (evt.isComposing) return;
+		if (evt.key == "Escape") {
 			evt.preventDefault();
 			evt.stopPropagation();
 			this.close();
+			return;
 		}
+		if (evt.key != "Enter" || evt.altKey) return;
+		const target = evt.target as HTMLElement;
+		if (!this.el.contains(target)) return;
+		if (target instanceof HTMLButtonElement || target.closest(".clickable-icon, summary")) return;
+		if (evt.shiftKey && target instanceof HTMLTextAreaElement) return;
+		evt.preventDefault();
+		evt.stopPropagation();
+		this.save();
 	}
 
 	collectChanges(): Record<string, unknown> {
@@ -165,6 +179,7 @@ export class BlockEditor {
 	close() {
 		window.removeEventListener("scroll", this.reposition, true);
 		window.removeEventListener("resize", this.reposition);
+		window.removeEventListener("keydown", this.onKey, true);
 		this.el.remove();
 		this.session.editorClosed(this);
 	}

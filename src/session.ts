@@ -29,6 +29,12 @@ export class EditSession {
 	private toolbarEl: HTMLElement;
 	private editor: BlockEditor | null = null;
 	private readonly onClick = (evt: MouseEvent) => this.handleClick(evt);
+	/** Keeps the note editor from moving the cursor into the code block. */
+	private readonly onMouseDown = (evt: MouseEvent) => {
+		const target = evt.target as HTMLElement;
+		if (target.closest(".sbe-toolbar") || target.closest(".icons")) return;
+		if (target.closest("[data-statblock-block]")) evt.stopPropagation();
+	};
 
 	constructor(
 		readonly plugin: StatblockEditorPlugin,
@@ -41,6 +47,7 @@ export class EditSession {
 		containerEl.prepend(this.toolbarEl);
 		this.renderToolbar();
 		containerEl.addEventListener("click", this.onClick, true);
+		containerEl.addEventListener("mousedown", this.onMouseDown, true);
 	}
 
 	get name() {
@@ -108,6 +115,7 @@ export class EditSession {
 
 	async openEditor(block: LayoutBlock, anchorEl: HTMLElement, traitIndex: number | null = null) {
 		this.closeEditor();
+		this.plugin.closeEditors(this);
 		const fields = editableFields(block, this.context.layout, this.layouts);
 		if (!fields.primary.length && !fields.secondary.length) {
 			new Notice(
@@ -177,6 +185,7 @@ export class EditSession {
 		this.closeEditor();
 		const { containerEl } = this.context;
 		containerEl.removeEventListener("click", this.onClick, true);
+		containerEl.removeEventListener("mousedown", this.onMouseDown, true);
 		containerEl.removeClass("sbe-editing");
 		this.toolbarEl.remove();
 	}
