@@ -1,9 +1,6 @@
 /** Saving throws and skills with values calculated from abilities and CR. */
 import {
 	ABILITY_KEYS,
-	ALIGNMENTS,
-	CREATURE_TYPES,
-	SIZES,
 	SKILLS,
 	abilityKey,
 	closestSkill,
@@ -284,106 +281,4 @@ export class SkillsEditor extends BonusListEditor {
 		this.updates.push(update);
 		this.rows.push(row);
 	}
-}
-
-/** Writes a choice in the casing the vault uses (lowercase unless the note differs). */
-function vaultCase(choice: string, example: unknown): string {
-	return matchCase(choice, typeof example == "string" && example.trim() ? example : "x");
-}
-
-/** Size and alignment: one of the book's values; other values in the note stay selectable. */
-export class ChoiceEditor extends FieldBase {
-	private select: HTMLSelectElement;
-
-	constructor(parent: HTMLElement, host: EditorHost, field: string) {
-		super(parent, host, field);
-		const choices = field == "size" ? SIZES : ALIGNMENTS;
-		this.select = this.inputEl.createEl("select", { cls: "dropdown sbe-choice" });
-		this.select.createEl("option", { text: "—", value: "" });
-		const current = typeof this.initial == "string" ? this.initial.trim() : "";
-		let found = false;
-		for (const choice of choices) {
-			const value = vaultCase(choice, current);
-			const option = this.select.createEl("option", { text: choice, value });
-			if (current && current.toLowerCase() == choice.toLowerCase()) {
-				option.value = current;
-				found = true;
-			}
-		}
-		if (current && !found) this.select.createEl("option", { text: current, value: current });
-		this.select.value = current;
-		this.finish();
-	}
-
-	protected read(): unknown {
-		// Nothing chosen: keep an empty value as it was ("" or null).
-		return this.select.value || (this.initial == null || this.initial === "" ? this.initial : undefined);
-	}
-}
-
-/** Creature type: several types, plus own ones (e.g. "elf"). */
-export class TypeEditor extends FieldBase {
-	private selected: string[];
-	private chipsEl: HTMLElement;
-	private asList: boolean;
-
-	constructor(parent: HTMLElement, host: EditorHost, field: string) {
-		super(parent, host, field);
-		const initial = this.initial;
-		// The vault writes types as a list; keep a text value as text.
-		this.asList = Array.isArray(initial) || !hasText(initial);
-		this.selected = (Array.isArray(initial) ? initial : String(initial ?? "").split(/\s*,\s*/))
-			.map((t) => String(t ?? "").trim())
-			.filter(Boolean);
-		this.chipsEl = this.inputEl.createDiv("sbe-types");
-		const other = this.inputEl.createEl("input", { type: "text", cls: "sbe-type-other" });
-		other.placeholder = "Other type, Enter to add";
-		other.setAttr("data-sbe-enter", "local");
-		other.addEventListener("keydown", (evt) => {
-			if (evt.key != "Enter") return;
-			evt.preventDefault();
-			const value = other.value.trim();
-			if (value && !this.has(value)) this.selected.push(value);
-			other.value = "";
-			this.draw();
-		});
-		this.draw();
-		this.finish();
-	}
-
-	private has(type: string) {
-		return this.selected.some((t) => t.toLowerCase() == type.toLowerCase());
-	}
-
-	private draw() {
-		const el = this.chipsEl;
-		el.empty();
-		const example = this.selected[0];
-		const own = this.selected.filter((t) => !CREATURE_TYPES.some((c) => c.toLowerCase() == t.toLowerCase()));
-		for (const type of [...CREATURE_TYPES, ...own]) {
-			const on = this.has(type);
-			const chip = el.createEl("button", { text: type, cls: "sbe-type" });
-			chip.toggleClass("is-active", on);
-			chip.setAttr("aria-pressed", String(on));
-			chip.addEventListener("click", (evt) => {
-				evt.preventDefault();
-				if (this.has(type)) this.selected = this.selected.filter((t) => t.toLowerCase() != type.toLowerCase());
-				else this.selected.push(vaultCase(type, example));
-				this.draw();
-			});
-		}
-		el.dispatchEvent(new Event("input", { bubbles: true }));
-	}
-
-	protected read(): unknown {
-		if (!this.selected.length) {
-			const empty = this.initial == null || this.initial === "" || (Array.isArray(this.initial) && !this.initial.length);
-			return empty ? this.initial : undefined;
-		}
-		return this.asList ? [...this.selected] : this.selected.join(", ");
-	}
-}
-
-function hasText(value: unknown) {
-	return typeof value == "string" && value.trim() != "";
 }

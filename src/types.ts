@@ -26,6 +26,9 @@ export interface LayoutBlock {
 	text?: string;
 	diceCallback?: string;
 	conditioned?: boolean;
+	/** Table: show modifiers, calculated by `modifier` code if set. */
+	calculate?: boolean;
+	modifier?: string | null;
 }
 
 export interface Layout {

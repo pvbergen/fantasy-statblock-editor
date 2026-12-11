@@ -1,19 +1,8 @@
 /** Inputs for one field in the block editor: values and trait lists. */
 import { Notice, parseYaml, setIcon, stringifyYaml } from "obsidian";
-import {
-	ABILITY_KEYS,
-	ABILITY_NAMES,
-	checkAverages,
-	hitDiceCount,
-	hitDiceFor,
-	hitPointsFrom,
-	parseBonus,
-	placeholdersIn,
-	readBonuses,
-	signed,
-	skillName
-} from "./dnd5e";
-import { fieldLabel, hasValue } from "./fields";
+import type { FieldConfig } from "./config";
+import { ABILITY_KEYS, ABILITY_NAMES, checkAverages, placeholdersIn, signed } from "./dnd5e";
+import { hasValue } from "./fields";
 import type { CreatureData } from "./session";
 import { canSwap, isFixed, planTraitRows, resolveTraits, rowsFor, type Trait, type TraitRow } from "./traits";
 import { linkSpellEntries, type SpellIndex } from "./spells";
@@ -28,15 +17,15 @@ import {
 	linesTo,
 	parseScalar,
 	sameValue,
-	statsFrom,
-	statsTo,
+	scoresFrom,
+	scoresTo,
 	type Entry
 } from "./values";
 
-/** Fields that hold longer text. */
-const LONG_TEXT = /desc|description|notes|motives|additional|text|experience/i;
+/** Fields that hold longer text, unless the layout sets an input. */
+const LONG_TEXT = /desc|description|notes|additional|text/i;
 
-/** D&D 5e numbers of the creature being edited (with unsaved input). */
+/** Numbers of the creature being edited (with unsaved input), from the layout's system. */
 export interface Rules {
 	mods: Partial<Record<(typeof ABILITY_KEYS)[number], number>>;
 	/** Proficiency bonus, from CR; null without CR. */
@@ -50,18 +39,26 @@ export interface EditorHost {
 	readonly traitIndex: number | null;
 	/** Current value of a field: unsaved input in this editor, else the creature's. */
 	valueOf(field: string): unknown;
-	/** D&D 5e numbers, or null if the D&D helpers are off. */
+	/** The layout's settings for a field (see config.ts). */
+	config(field: string): FieldConfig;
+	/** Label of a field: from the layout, else from its name. */
+	label(field: string): string;
+	/** Ability modifiers and proficiency bonus, or null if the layout's system has none. */
 	rules(): Rules | null;
-	/** Add dice averages to D&D text when saving? */
+	/** Check dice averages in this field's text? (System and field settings.) */
+	averagesIn(field: string): boolean;
+	/** Add missing dice averages when saving? (Plugin setting.) */
 	readonly addAverages: boolean;
+	/** Suggestions of the field's helper (`"helper"` in the layout). */
+	helperHints(field: string, text: string, apply: (value: string) => void): Hint[];
 	/** Inserts text at the cursor of the last focused text field. */
 	insertText(text: string): void;
 	/** Sets the input of another field shown in this editor; false if it isn't shown. */
 	setValue(field: string, value: string): boolean;
-	/** Spell notes to link to; null if linking is off. */
-	spells(): SpellIndex | null;
-	/** Opens the image picker; the value is written like the vault's notes ("/folder/file.png"). */
-	chooseImage(onPick: (value: string) => void): void;
+	/** Notes of a field's spells to link to; null if linking is off. */
+	spells(field: string): SpellIndex | null;
+	/** Opens the image picker for a field; the value is written like the vault's notes ("/folder/file.png"). */
+	chooseImage(field: string, onPick: (value: string) => void): void;
 	/** Preview URL of an image value, or null. */
 	imageUrl(value: string): string | null;
 	/** Opens a search over this list's entries in other creatures; false if there's no bestiary. */
@@ -88,15 +85,10 @@ export interface Hint {
 	action?: { label: string; run: () => void };
 }
 
-/** D&D text (not Daggerheart) in which dice get averages. */
-export function isDndText(field: string) {
-	return !field.startsWith("dh_");
-}
-
 /** Hints about dice averages and template leftovers in a text. */
 export function textHints(text: string, field: string, host: EditorHost, apply: (text: string) => void): Hint[] {
 	const hints: Hint[] = [];
-	if (isDndText(field) && host.rules()) {
+	if (host.averagesIn(field)) {
 		const check = checkAverages(text);
 		if (check.added.length && host.addAverages) {
 			hints.push({ text: `Saving adds averages: ${check.added.join(", ")}` });
@@ -157,11 +149,12 @@ export function fieldHeader(
 	parent: HTMLElement,
 	data: CreatureData,
 	field: string,
+	text: string,
 	onReset: (reset: boolean) => void
 ): HTMLElement {
 	const el = parent.createDiv("sbe-field");
 	const label = el.createDiv("sbe-field-label");
-	label.createSpan({ text: fieldLabel(field) });
+	label.createSpan({ text });
 	label.createEl("code", { text: field });
 	const origin = label.createDiv("sbe-field-origin");
 	const own = data.own[field];
@@ -202,6 +195,7 @@ export abstract class FieldBase implements FieldEditor {
 	protected readonly el: HTMLElement;
 	protected readonly inputEl: HTMLElement;
 	protected readonly hintsEl: HTMLElement;
+	protected readonly config: FieldConfig;
 
 	constructor(
 		parent: HTMLElement,
@@ -218,7 +212,8 @@ export abstract class FieldBase implements FieldEditor {
 				: field == "name"
 					? "Code blocks refer to the creature by its name; rename it in the frontmatter."
 					: null;
-		this.el = fieldHeader(parent, data, field, (reset) => {
+		this.config = host.config(field);
+		this.el = fieldHeader(parent, data, field, host.label(field), (reset) => {
 			this.reset = reset;
 			this.inputEl.toggleClass("is-reset", reset);
 		});
@@ -229,6 +224,7 @@ export abstract class FieldBase implements FieldEditor {
 
 	/** Disables inputs of read-only fields; call after rendering them. */
 	protected finish() {
+		if (this.config.note) this.el.createDiv({ cls: "sbe-field-note", text: this.config.note });
 		if (this.readonly) {
 			this.el.addClass("is-readonly");
 			this.el.createDiv({ cls: "sbe-field-note", text: this.readonly });
@@ -253,14 +249,22 @@ export abstract class FieldBase implements FieldEditor {
 	}
 
 	refresh() {
-		renderHints(this.hintsEl, this.readonly ? [] : this.hints());
+		// Read-only fields keep the helper's notes, without actions.
+		const hints = this.hints();
+		renderHints(this.hintsEl, this.readonly ? hints.filter((h) => !h.action) : hints);
+	}
+
+	/** The current input as text, for helpers. */
+	protected text(): string {
+		const value = this.current();
+		return value == null ? "" : typeof value == "object" ? JSON.stringify(value) : String(value);
 	}
 
 	validate() {
 		try {
 			this.read();
 		} catch (e) {
-			throw new Error(`${fieldLabel(this.field)}: ${(e as Error).message}`);
+			throw new Error(`${this.host.label(this.field)}: ${(e as Error).message}`);
 		}
 	}
 
@@ -284,22 +288,21 @@ export abstract class FieldBase implements FieldEditor {
 	}
 }
 
-/** A single field: text, list of lines, ability scores, entries or YAML. */
+/** A single field: text, list of lines, scores, entries, spells, image or YAML. */
 export class ValueEditor extends FieldBase {
 	private reader: () => unknown = () => this.initial;
 	private textInput: HTMLInputElement | HTMLTextAreaElement | null = null;
 
 	constructor(parent: HTMLElement, host: EditorHost, field: string) {
 		super(parent, host, field);
-		if (field == "image" || host.block.type == "image") {
-			this.renderImage();
-			this.finish();
-			return;
-		}
-		switch (fieldKind(field, host.block, this.initial)) {
-			case "stats":
-				this.renderStats();
+		switch (this.config.input ?? fieldKind(field, host.block, this.initial)) {
+			case "image":
+				this.renderImage();
 				break;
+			case "scores":
+				this.renderScores();
+				break;
+			case "spells":
 			case "entries":
 				this.renderEntries();
 				break;
@@ -309,8 +312,11 @@ export class ValueEditor extends FieldBase {
 			case "yaml":
 				this.renderYaml();
 				break;
+			case "textarea":
+				this.renderText(true);
+				break;
 			default:
-				this.renderText();
+				this.renderText(false);
 		}
 		this.finish();
 	}
@@ -319,9 +325,11 @@ export class ValueEditor extends FieldBase {
 		return this.reader();
 	}
 
-	private renderText() {
+	private renderText(multiline: boolean) {
 		const value = formatScalar(this.initial);
-		const long = LONG_TEXT.test(this.field) || value.length > 60 || value.includes("\n");
+		const long =
+			multiline ||
+			(this.config.input != "text" && (LONG_TEXT.test(this.field) || value.length > 60 || value.includes("\n")));
 		const input = long
 			? this.inputEl.createEl("textarea", { cls: "sbe-autosize" })
 			: this.inputEl.createEl("input", { type: "text" });
@@ -336,12 +344,12 @@ export class ValueEditor extends FieldBase {
 		const row = this.inputEl.createDiv("sbe-image");
 		const input = row.createEl("input", { type: "text" });
 		input.value = this.initial == null ? "" : String(this.initial);
-		input.placeholder = "/ZZ_Attachments/… or URL";
+		input.placeholder = "Path in the vault or URL";
 		this.textInput = input;
 		const choose = row.createEl("button", { text: "Choose…" });
 		choose.addEventListener("click", (evt) => {
 			evt.preventDefault();
-			this.host.chooseImage((value) => {
+			this.host.chooseImage(this.field, (value) => {
 				setInput(input, value);
 				input.focus();
 			});
@@ -366,10 +374,19 @@ export class ValueEditor extends FieldBase {
 		this.reader = () => linesTo(input.value);
 	}
 
-	private renderStats() {
+	/**
+	 * A row of numbers labelled by the table block's headers; with
+	 * `calculate`, the modifier like Fantasy Statblocks shows it (the
+	 * block's `modifier` code, else (score − 10) / 2).
+	 */
+	private renderScores() {
+		const block = this.host.block;
+		const table = block.type == "table" ? block : null;
+		const headers = table?.headers?.length ? table.headers : ABILITIES;
+		const modifier = table && table.calculate === false ? null : scoreModifier(table?.modifier, this.host.data.resolved);
 		const grid = this.inputEl.createDiv("sbe-stats");
-		const headers = this.host.block.headers?.length == 6 ? this.host.block.headers : ABILITIES;
-		const inputs = statsFrom(this.initial).map((value, i) => {
+		grid.style.setProperty("--sbe-columns", String(Math.min(headers.length, 6)));
+		const inputs = scoresFrom(this.initial, headers.length).map((value, i) => {
 			const cell = grid.createDiv("sbe-stat");
 			cell.createDiv({ cls: "sbe-stat-label", text: headers[i] });
 			const input = cell.createEl("input", { type: "text" });
@@ -378,19 +395,19 @@ export class ValueEditor extends FieldBase {
 			const mod = cell.createDiv("sbe-stat-mod");
 			const update = () => {
 				const n = parseInt(input.value, 10);
-				mod.setText(isNaN(n) ? "" : signed(Math.floor((n - 10) / 2)));
+				mod.setText(isNaN(n) || !modifier ? "" : modifier(n));
 			};
 			input.addEventListener("input", update);
 			update();
 			return input;
 		});
-		this.reader = () => statsTo(inputs.map((i) => i.value));
+		this.reader = () => scoresTo(inputs.map((i) => i.value), modifier ? 10 : 0);
 	}
 
 	private renderEntries() {
 		const rows: Entry[] = entriesFrom(this.initial);
 		const list = this.inputEl.createDiv("sbe-entries");
-		const spells = this.field == "spells" || this.host.block.type == "spells";
+		const spells = this.isSpells();
 		const draw = () => {
 			list.empty();
 			rows.forEach((row, i) => {
@@ -457,12 +474,12 @@ export class ValueEditor extends FieldBase {
 	}
 
 	private isSpells() {
-		return this.field == "spells" || this.host.block.type == "spells";
+		return this.config.input == "spells" || (this.config.input == null && this.host.block.type == "spells");
 	}
 
 	/** Spells in edited or new entries get links; untouched entries stay. */
 	private linkSpells(value: unknown) {
-		const index = this.host.spells();
+		const index = this.isSpells() ? this.host.spells(this.field) : null;
 		if (!index || !this.isSpells()) return null;
 		const before = Array.isArray(this.initial) ? this.initial.map((e) => JSON.stringify(e)) : [];
 		return linkSpellEntries(value, index, (i) => Array.isArray(value) && before.includes(JSON.stringify(value[i])));
@@ -486,89 +503,23 @@ export class ValueEditor extends FieldBase {
 			return hints;
 		}
 		const input = this.textInput;
-		if (!input) return [];
-		const apply = (value: string) => setInput(input, value);
-		const hints: Hint[] = [];
-		const rules = this.host.rules();
-		const text = input.value;
-		if (rules) hints.push(...this.dndHints(text, rules, apply));
-		if (!["hp", "hit_points", "hit_dice"].includes(this.field)) {
-			hints.push(...textHints(text, this.field, this.host, apply));
-		}
+		const apply = (value: string) => {
+			if (input) setInput(input, value);
+		};
+		const text = input ? input.value : this.text();
+		const hints = this.host.helperHints(this.field, text, apply);
+		if (input) hints.push(...textHints(text, this.field, this.host, apply));
 		return hints;
 	}
 
-	/** Suggestions for HP, hit dice and passive Perception. */
-	private dndHints(text: string, rules: Rules, apply: (value: string) => void): Hint[] {
-		const host = this.host;
-		const norm = (s: string) => s.replace(/\s+/g, "");
-		switch (this.field) {
-			case "hp":
-			case "hit_points": {
-				const hp = hitPointsFrom(host.valueOf("hit_dice"));
-				if (hp && norm(hp) != norm(text)) {
-					return [{ text: `From hit dice: ${hp}`, action: { label: "Use", run: () => apply(hp) } }];
-				}
-				return [];
-			}
-			case "hit_dice": {
-				const count = hitDiceCount(text) ?? (/^\s*\d+\s*$/.test(text) ? Number(text) : null);
-				const stats = host.valueOf("stats");
-				const size = host.valueOf("size");
-				if (count == null) {
-					return [{ text: "Enter the number of hit dice (e.g. 18) to get them for size and CON." }];
-				}
-				const dice = hitDiceFor(count, size, Array.isArray(stats) ? stats[2] : undefined);
-				if (dice && norm(dice) != norm(text)) {
-					return [
-						{
-							text: `For ${String(size).toLowerCase()} size and CON ${signed(rules.mods.con ?? 0)}: ${dice}`,
-							action: {
-								label: "Use",
-								run: () => {
-									apply(dice);
-									// Hit points follow the hit dice.
-									const hp = hitPointsFrom(dice);
-									if (hp && !host.setValue("hp", hp)) host.setValue("hit_points", hp);
-								}
-							}
-						}
-					];
-				}
-				return [];
-			}
-			case "senses": {
-				const perception = readBonuses(host.valueOf("skillsaves")).find((e) => skillName(e.key) == "Perception");
-				const wis = rules.mods.wis;
-				const bonus = perception ? parseBonus(perception.value) : wis;
-				if (bonus == null) return [];
-				const passive = `passive Perception ${10 + bonus}`;
-				if (text.includes(passive)) return [];
-				const updated = /passive Perception\s*\S+/i.test(text)
-					? text.replace(/passive Perception\s*[^,;\s]+/i, passive)
-					: text.trim()
-						? `${text.trim()}, ${passive}`
-						: passive;
-				return [
-					{
-						text: `${passive} (${perception ? "Perception" : "Wisdom"} ${signed(bonus)})`,
-						action: { label: "Use", run: () => apply(updated) }
-					}
-				];
-			}
-		}
-		return [];
-	}
-
-	/** Adds dice averages to D&D text fields of text blocks and spell links when saving. */
+	/** Adds dice averages to texts of text blocks and spell links when saving. */
 	protected finalize(value: unknown): unknown {
 		const spells = this.linkSpells(value);
 		if (spells) return spells.value;
 		if (
 			typeof value == "string" &&
 			this.host.addAverages &&
-			this.host.rules() &&
-			isDndText(this.field) &&
+			this.host.averagesIn(this.field) &&
 			this.host.block.type == "text"
 		) {
 			return checkAverages(value).text;
@@ -608,7 +559,7 @@ export class TraitListEditor implements FieldEditor {
 		this.rows = rowsFor(resolveTraits(this.chain, field));
 		const el = parent.createDiv("sbe-field sbe-traits");
 		const label = el.createDiv("sbe-field-label");
-		label.createSpan({ text: fieldLabel(field) });
+		label.createSpan({ text: host.label(field) });
 		label.createEl("code", { text: field });
 		if (data.ancestors.length) {
 			label.createDiv({
@@ -631,7 +582,7 @@ export class TraitListEditor implements FieldEditor {
 		const el = this.referenceEl;
 		el.empty();
 		const rules = this.host.rules();
-		if (!rules || rules.pb == null || !isDndText(this.field) || !Object.keys(rules.mods).length) {
+		if (!rules || rules.pb == null || !Object.keys(rules.mods).length) {
 			el.hide();
 			return;
 		}
@@ -781,9 +732,9 @@ export class TraitListEditor implements FieldEditor {
 
 	validate() {
 		const unnamed = this.rows.find((r) => !r.deleted && r.origin && !r.trait.name.trim());
-		if (unnamed) throw new Error(`${fieldLabel(this.field)}: every entry needs a name.`);
+		if (unnamed) throw new Error(`${this.host.label(this.field)}: every entry needs a name.`);
 		if (!(this.field in this.host.data.params) && this.plan().impossible) {
-			throw new Error(`${fieldLabel(this.field)}: this order can't be saved.`);
+			throw new Error(`${this.host.label(this.field)}: this order can't be saved.`);
 		}
 	}
 
@@ -791,7 +742,7 @@ export class TraitListEditor implements FieldEditor {
 		if (this.field in this.host.data.params) return {};
 		const { own } = this.host.data;
 		let rows = this.rows;
-		if (this.host.addAverages && this.host.rules() && isDndText(this.field)) {
+		if (this.host.addAverages && this.host.averagesIn(this.field)) {
 			// Averages only for edited and new traits; untouched ones stay as they are.
 			rows = rows.map((row) => {
 				const edited = !row.original || JSON.stringify(row.original) != JSON.stringify(row.trait);
@@ -814,7 +765,7 @@ export function autosize(textarea: HTMLTextAreaElement) {
 	requestAnimationFrame(resize);
 }
 
-/** Yes/no fields like `legendary`. Unchecking removes the key, or sets false over an inherited true. */
+/** Yes/no fields. Unchecking removes the key, or sets false over an inherited true. */
 export class CheckboxEditor extends FieldBase {
 	private box: HTMLInputElement;
 
@@ -823,9 +774,7 @@ export class CheckboxEditor extends FieldBase {
 		const label = this.inputEl.createEl("label", { cls: "sbe-checkbox" });
 		this.box = label.createEl("input", { type: "checkbox" });
 		this.box.checked = isTrue(this.initial);
-		label.appendText(
-			field == "legendary" ? " Old flag: legendary is now calculated from Legendary Actions or Resistance. Uncheck to remove it." : " Yes"
-		);
+		label.appendText(" Yes");
 		this.box.addEventListener("change", () => this.box.dispatchEvent(new Event("input", { bubbles: true })));
 		this.finish();
 	}
@@ -841,4 +790,26 @@ export class CheckboxEditor extends FieldBase {
 export function isTrue(value: unknown): boolean {
 	if (typeof value == "string") return !["", "false", "no", "0"].includes(value.trim().toLowerCase());
 	return Boolean(value);
+}
+
+/** Modifier of a score as Fantasy Statblocks calculates it for a table block. */
+export function scoreModifier(code: string | null | undefined, creature: Creature): ((score: number) => string) | null {
+	let calc: (score: number) => number = (score) => Math.floor((score - 10) / 2);
+	if (code && code.trim()) {
+		try {
+			const body = code.includes("return") ? code : `return ${code}`;
+			const fn = new Function("stat", "monster", body) as (stat: number, monster: Creature) => number;
+			calc = (score) => fn(score, creature);
+		} catch {
+			return null;
+		}
+	}
+	return (score) => {
+		try {
+			const mod = Number(calc(score));
+			return isNaN(mod) ? "" : signed(mod);
+		} catch {
+			return "";
+		}
+	};
 }

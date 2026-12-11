@@ -8,6 +8,7 @@
 		"noImplicitAny": true,
 		"isolatedModules": true,
 		"skipLibCheck": true,
+		"resolveJsonModule": true,
 		"types": ["node"]
 	},
 	"include": ["src/**/*.ts", "test/**/*.ts"]

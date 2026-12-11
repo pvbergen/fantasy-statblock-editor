@@ -1,13 +1,14 @@
 /** How the editor shows a field, and conversion between frontmatter and inputs. */
 import type { LayoutBlock } from "./types";
 
-export type FieldKind = "text" | "lines" | "stats" | "entries" | "yaml";
+export type FieldKind = "text" | "lines" | "scores" | "entries" | "image" | "yaml";
 
-const ENTRY_FIELDS = new Set(["saves", "skillsaves", "spells"]);
-
+/** Input for a field the layout doesn't configure: from the block type, else the value. */
 export function fieldKind(field: string, block: LayoutBlock, value: unknown): FieldKind {
-	if (field == "stats") return "stats";
-	if (ENTRY_FIELDS.has(field) || ((block.type == "saves" || block.type == "spells") && block.properties?.[0] == field)) {
+	const own = block.properties?.[0] == field;
+	if (own && block.type == "table") return "scores";
+	if (own && block.type == "image") return "image";
+	if (own && (block.type == "saves" || block.type == "spells")) {
 		return isEntries(value) ? "entries" : "yaml";
 	}
 	if (value == null || typeof value != "object") return "text";
@@ -68,16 +69,18 @@ export function linesTo(text: string): (string | number)[] | undefined {
 	});
 }
 
+/** Labels of a score row without table headers. */
 export const ABILITIES = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
 
-export function statsFrom(value: unknown): string[] {
-	const stats = Array.isArray(value) ? value : [];
-	return ABILITIES.map((_, i) => formatScalar(stats[i]));
+export function scoresFrom(value: unknown, count: number): string[] {
+	const scores = Array.isArray(value) ? value : [];
+	return Array.from({ length: count }, (_, i) => formatScalar(scores[i]));
 }
 
-export function statsTo(values: string[]): (number | string)[] | undefined {
+/** Empty cells become `empty` (10, the average ability score, by default). */
+export function scoresTo(values: string[], empty = 10): (number | string)[] | undefined {
 	if (values.every((v) => !v.trim())) return undefined;
-	return values.map((v) => parseScalar(v) ?? 10) as (number | string)[];
+	return values.map((v) => parseScalar(v) ?? empty) as (number | string)[];
 }
 
 /** One row of a list of entries: `key: value`, or plain text without key. */
@@ -122,17 +125,22 @@ export function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Position of a new key in the frontmatter, following the vault's order:
- * general and D&D fields, then `dh_*` fields, then `qty`.
+ * Group of a key for placing new keys: 0 for most keys, then the position
+ * in `lastKeys` (patterns like "dh_*" or "qty", from the settings).
  */
-export function keyGroup(key: string): number {
-	if (key == "qty") return 2;
-	if (key.startsWith("dh_")) return 1;
-	return 0;
+export function keyGroup(key: string, lastKeys: string[] = []): number {
+	const i = lastKeys.findIndex((pattern) =>
+		pattern.endsWith("*") ? key.startsWith(pattern.slice(0, -1)) : key == pattern
+	);
+	return i + 1;
 }
 
-/** Inserts or replaces keys of `frontmatter` in place, keeping the order. */
-export function applyChanges(frontmatter: Record<string, unknown>, changes: Record<string, unknown>) {
+/** Inserts or replaces keys of `frontmatter` in place, keeping the order; new keys go before `lastKeys`. */
+export function applyChanges(
+	frontmatter: Record<string, unknown>,
+	changes: Record<string, unknown>,
+	lastKeys: string[] = []
+) {
 	const entries = Object.entries(frontmatter);
 	for (const [key, value] of Object.entries(changes)) {
 		const i = entries.findIndex(([k]) => k == key);
@@ -142,8 +150,8 @@ export function applyChanges(frontmatter: Record<string, unknown>, changes: Reco
 			entries[i] = [key, value];
 		} else {
 			// Before the first key of a later group, e.g. D&D fields before dh_*.
-			const group = keyGroup(key);
-			const at = entries.findIndex(([k]) => keyGroup(k) > group);
+			const group = keyGroup(key, lastKeys);
+			const at = entries.findIndex(([k]) => keyGroup(k, lastKeys) > group);
 			entries.splice(at < 0 ? entries.length : at, 0, [key, value]);
 		}
 	}

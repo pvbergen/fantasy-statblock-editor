@@ -4,7 +4,8 @@
  */
 import { Menu, Notice, TFile, getFrontMatterInfo, parseYaml, setIcon } from "obsidian";
 import type StatblockEditorPlugin from "./main";
-import { blockLabel, editableFields, findBlock, hasValue, hiddenBlocks } from "./fields";
+import { blockConfig, FieldSettings, layoutConfig } from "./config";
+import { blockLabel, editableFields, fieldLabel, findBlock, hasValue, hiddenBlocks } from "./fields";
 import { BlockEditor } from "./block-editor";
 import type { Creature, Layout, LayoutBlock, StatblockRenderContext } from "./types";
 import { applyChanges } from "./values";
@@ -93,6 +94,19 @@ export class EditSession {
 		done.addEventListener("click", () => this.plugin.endSession(this));
 	}
 
+	/** Editor settings of the layout (or the default system's preset) and of a block. */
+	fieldSettings(block: LayoutBlock): FieldSettings {
+		return new FieldSettings(layoutConfig(this.context.layout, this.plugin.settings.defaultSystem || null), blockConfig(block));
+	}
+
+	fieldLabel(field: string, block: LayoutBlock): string {
+		return this.fieldSettings(block).of(field).label ?? fieldLabel(field);
+	}
+
+	blockLabel(block: LayoutBlock): string {
+		return blockLabel(block, this.layouts, (field) => this.fieldLabel(field, block));
+	}
+
 	/** Reads the creature fresh from its note (the bestiary may lag behind). */
 	async loadData(): Promise<CreatureData> {
 		const content = await this.plugin.app.vault.read(this.file);
@@ -112,7 +126,7 @@ export class EditSession {
 	async write(changes: Record<string, unknown>) {
 		if (!Object.keys(changes).length) return;
 		await this.plugin.app.fileManager.processFrontMatter(this.file, (frontmatter) => {
-			applyChanges(frontmatter, changes);
+			applyChanges(frontmatter, changes, this.plugin.settings.lastKeys);
 		});
 	}
 
@@ -139,7 +153,7 @@ export class EditSession {
 		const fields = editableFields(block, this.context.layout, this.layouts);
 		if (!fields.primary.length && !fields.secondary.length) {
 			new Notice(
-				`"${blockLabel(block, this.layouts)}" doesn't show any frontmatter field the editor can find. Edit it in the frontmatter.`
+				`"${this.blockLabel(block)}" doesn't show any frontmatter field the editor can find. Edit it in the frontmatter.`
 			);
 			return;
 		}
@@ -152,7 +166,7 @@ export class EditSession {
 			this.editor = new BlockEditor(this, block, fields, data, anchorEl, traitIndex);
 		} catch (e) {
 			console.error("Statblock editor:", e);
-			new Notice(`The editor for "${blockLabel(block, this.layouts)}" couldn't open: ${(e as Error).message}`);
+			new Notice(`The editor for "${this.blockLabel(block)}" couldn't open: ${(e as Error).message}`);
 			this.highlight(null);
 		}
 	}
@@ -199,7 +213,7 @@ export class EditSession {
 		for (const block of blocks) {
 			menu.addItem((item) =>
 				item
-					.setTitle(blockLabel(block, this.layouts))
+					.setTitle(this.blockLabel(block))
 					.setIcon("plus")
 					.onClick(() => this.openEditor(block, this.toolbarEl))
 			);

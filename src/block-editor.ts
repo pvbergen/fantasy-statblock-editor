@@ -1,12 +1,21 @@
 /** The editor that opens next to a clicked block. */
 import { Notice, setIcon } from "obsidian";
-import { ChoiceEditor, SavesEditor, SkillsEditor, TypeEditor } from "./dnd-editors";
-import { legendaryReason, modifiers, proficiencyBonus } from "./dnd5e";
-import { CheckboxEditor, TraitListEditor, ValueEditor, type EditorHost, type FieldEditor, type Rules } from "./field-editors";
-import { blockLabel, fieldLabel, hasValue, shownFields, type BlockFields } from "./fields";
+import { MultiSelectEditor, SelectEditor } from "./choice-editors";
+import type { FieldConfig, FieldSettings } from "./config";
+import {
+	CheckboxEditor,
+	TraitListEditor,
+	ValueEditor,
+	type EditorHost,
+	type FieldEditor,
+	type Hint,
+	type Rules
+} from "./field-editors";
+import { blockLabel, hasValue, shownFields, type BlockFields } from "./fields";
 import type { CreatureData, EditSession } from "./session";
 import type { SpellIndex } from "./spells";
-import { relatedLists, resolveTraits, traitCatalog, type Trait } from "./traits";
+import { HELPERS, INPUTS, SYSTEMS, type GameSystem } from "./systems";
+import { traitCatalog, type Trait } from "./traits";
 import type { LayoutBlock } from "./types";
 import { ImagePicker, TraitPicker, imageFiles, imageUrl, spellIndex } from "./vault";
 
@@ -23,9 +32,40 @@ export class BlockEditor implements EditorHost {
 		return editor ? editor.current!() : this.data.resolved[field];
 	}
 
+	private fieldSettings?: FieldSettings;
+
+	/** The layout's and this block's editor settings (see config.ts). */
+	get settings(): FieldSettings {
+		return (this.fieldSettings ??= this.session.fieldSettings(this.block));
+	}
+
+	config(field: string): FieldConfig {
+		return this.settings.of(field);
+	}
+
+	label(field: string): string {
+		return this.session.fieldLabel(field, this.block);
+	}
+
+	/** The layout's game system, if the editor knows it. */
+	get system(): GameSystem | null {
+		const id = this.settings.system;
+		return id ? (SYSTEMS[id] ?? null) : null;
+	}
+
 	rules(): Rules | null {
-		if (!this.session.plugin.settings.dnd5eHelpers) return null;
-		return { mods: modifiers(this.valueOf("stats")), pb: proficiencyBonus(this.valueOf("cr")) };
+		return this.system?.rules?.(this) ?? null;
+	}
+
+	averagesIn(field: string): boolean {
+		return !!this.system?.averages && this.config(field).averages !== false;
+	}
+
+	helperHints(field: string, text: string, apply: (value: string) => void): Hint[] {
+		const name = this.config(field).helper;
+		const helper = name ? HELPERS[name] : undefined;
+		if (name && !helper) return [{ text: `Unknown helper "${name}" in the layout.`, warn: true }];
+		return helper ? helper(text, this, apply) : [];
 	}
 
 	setValue(field: string, value: string): boolean {
@@ -33,22 +73,24 @@ export class BlockEditor implements EditorHost {
 		return editor?.setValue!(value) ?? false;
 	}
 
-	private spellCache: SpellIndex | null | undefined;
+	private spellCache = new Map<string, SpellIndex | null>();
 
-	spells(): SpellIndex | null {
-		if (this.spellCache === undefined) {
-			const folder = this.session.plugin.settings.spellFolder;
-			const index = folder ? spellIndex(this.session.plugin.app, folder) : null;
-			this.spellCache = index?.size ? index : null;
+	spells(field: string): SpellIndex | null {
+		const folder = this.config(field).folder ?? this.session.plugin.settings.spellFolder;
+		if (!folder) return null;
+		if (!this.spellCache.has(folder)) {
+			const index = spellIndex(this.session.plugin.app, folder);
+			this.spellCache.set(folder, index.size ? index : null);
 		}
-		return this.spellCache;
+		return this.spellCache.get(folder)!;
 	}
 
-	chooseImage(onPick: (value: string) => void) {
+	chooseImage(field: string, onPick: (value: string) => void) {
 		const { app, settings } = this.session.plugin;
-		const files = imageFiles(app, settings.attachmentFolder);
+		const folder = this.config(field).folder ?? settings.attachmentFolder;
+		const files = imageFiles(app, folder);
 		if (!files.length) {
-			new Notice(`No images in "${settings.attachmentFolder || "the vault"}".`);
+			new Notice(`No images in "${folder || "the vault"}".`);
 			return;
 		}
 		new ImagePicker(app, files, (file) => onPick(`/${file.path}`)).open();
@@ -60,18 +102,13 @@ export class BlockEditor implements EditorHost {
 
 	chooseTrait(field: string, onPick: (trait: Trait) => void): boolean {
 		const creatures = this.session.plugin.api?.getBestiaryCreatures?.() ?? [];
-		const items = traitCatalog(creatures, relatedLists(field), String(this.data.own.name ?? ""));
+		// The list itself first, then the lists the layout relates to it.
+		const lists = [field, ...(this.config(field).related ?? []).filter((f) => f != field)];
+		const items = traitCatalog(creatures, lists, String(this.data.own.name ?? ""));
 		if (!items.length) return false;
-		const label = relatedLists(field).length > 1 ? "all kinds of actions" : fieldLabel(field).toLowerCase();
+		const label = lists.map((f) => this.label(f).toLowerCase()).join(", ");
 		new TraitPicker(this.session.plugin.app, items, label, (item) => onPick(item.trait)).open();
 		return true;
-	}
-
-	/** Why the creature is legendary (calculated, not a field), or null. */
-	private legendary(): string | null {
-		const chain = [this.data.own, ...this.data.ancestors];
-		const names = (field: string) => resolveTraits(chain, field).map((t) => t.trait);
-		return legendaryReason(names("legendary_actions"), names("traits"));
 	}
 
 	insertText(text: string) {
@@ -139,7 +176,7 @@ export class BlockEditor implements EditorHost {
 
 	private render() {
 		const header = this.el.createDiv("sbe-popover-header");
-		header.createDiv({ cls: "sbe-popover-title", text: blockLabel(this.block, this.session.layouts) });
+		header.createDiv({ cls: "sbe-popover-title", text: this.session.blockLabel(this.block) });
 		const close = header.createDiv("sbe-popover-close clickable-icon");
 		setIcon(close, "x");
 		close.setAttr("aria-label", "Cancel");
@@ -147,48 +184,29 @@ export class BlockEditor implements EditorHost {
 
 		const body = this.el.createDiv("sbe-popover-body");
 		const traitField = this.block.type == "traits" ? this.block.properties?.[0] : undefined;
-		const dnd = this.session.plugin.settings.dnd5eHelpers;
 		const add = (field: string) => {
+			// The layout's input, else what the block type and value suggest.
+			const input =
+				this.config(field).input ??
+				(field == traitField ? "traits" : typeof this.data.resolved[field] == "boolean" ? "checkbox" : null);
 			const editor =
-				field == traitField
+				input == "traits"
 					? new TraitListEditor(body, this, field)
-					: dnd && field == "saves"
-						? new SavesEditor(body, this, field)
-						: dnd && field == "skillsaves"
-							? new SkillsEditor(body, this, field)
-							: dnd && (field == "size" || field == "alignment")
-								? new ChoiceEditor(body, this, field)
-								: dnd && field == "type"
-									? new TypeEditor(body, this, field)
-									: field == "legendary" || typeof this.data.resolved[field] == "boolean"
-										? new CheckboxEditor(body, this, field)
-										: new ValueEditor(body, this, field);
+					: input == "select"
+						? new SelectEditor(body, this, field)
+						: input == "multiselect"
+							? new MultiSelectEditor(body, this, field)
+							: input == "checkbox"
+								? new CheckboxEditor(body, this, field)
+								: input && INPUTS[input]
+									? INPUTS[input](body, this, field)
+									: new ValueEditor(body, this, field);
 			this.fieldEditors.push(editor);
 		};
 		const { data } = this;
-		const shown = shownFields(
-			this.fields,
-			(f) => f in data.own || hasValue(data.inherited[f]) || f in data.params
-		);
-		// Hit dice belong to hit points (average and range come from them).
-		if (dnd && (shown.includes("hp") || shown.includes("hit_points")) && !shown.includes("hit_dice")) shown.push("hit_dice");
-		if (dnd) {
-			// Legendary is calculated (Legendary Actions or Resistance), not edited.
-			const flag = shown.indexOf("legendary");
-			if (flag >= 0 && !(this.data.own.legendary != null)) shown.splice(flag, 1);
-			// The armor description belongs to AC.
-			if (shown.includes("ac") && !shown.includes("ac_class")) shown.splice(shown.indexOf("ac") + 1, 0, "ac_class");
-		}
-		for (const field of shown) add(field);
-		if (dnd && shown.includes("name")) {
-			const reason = this.legendary();
-			body.createDiv({
-				cls: "sbe-field-note sbe-legendary-note",
-				text: reason
-					? `Legendary (${reason}): marked next to the name, initiative uses twice the proficiency bonus.`
-					: "Not legendary. Add Legendary Actions or a Legendary Resistance trait to make it legendary."
-			});
-		}
+		const isSet = (f: string) => f in data.own || hasValue(data.inherited[f]) || f in data.params;
+		const found = shownFields(this.fields, isSet);
+		for (const field of this.settings.arrange(found, isSet)) add(field);
 		for (const editor of this.fieldEditors) editor.refresh?.();
 
 		const footer = this.el.createDiv("sbe-popover-footer");

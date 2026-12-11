@@ -332,21 +332,6 @@ export interface CatalogTrait {
 	property: string;
 }
 
-/** Lists that can borrow entries from each other: all kinds of actions. */
-export const ACTION_LISTS = [
-	"actions",
-	"bonus_actions",
-	"reactions",
-	"legendary_actions",
-	"mythic_actions",
-	"lair_actions"
-];
-
-/** Lists to search when adding to `property`: all action lists for an action list, else just itself. */
-export function relatedLists(property: string): string[] {
-	return ACTION_LISTS.includes(property) ? [property, ...ACTION_LISTS.filter((p) => p != property)] : [property];
-}
-
 /**
  * All entries of one list (e.g. every creature's `actions`) to copy from,
  * including `P+`/`P~` entries. Identical entries are listed once; the

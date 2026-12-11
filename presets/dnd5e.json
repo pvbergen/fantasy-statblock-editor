@@ -1,0 +1,172 @@
+{
+	"system": "dnd5e",
+	"fields": {
+		"name": {
+			"helper": "dnd5e.legendary"
+		},
+		"size": {
+			"input": "select",
+			"options": [
+				"Tiny",
+				"Small",
+				"Medium",
+				"Large",
+				"Huge",
+				"Gargantuan"
+			]
+		},
+		"type": {
+			"input": "multiselect",
+			"options": [
+				"Aberration",
+				"Beast",
+				"Celestial",
+				"Construct",
+				"Dragon",
+				"Elemental",
+				"Fey",
+				"Fiend",
+				"Giant",
+				"Humanoid",
+				"Monstrosity",
+				"Ooze",
+				"Plant",
+				"Undead"
+			],
+			"other": true
+		},
+		"alignment": {
+			"input": "select",
+			"options": [
+				"Lawful Good",
+				"Neutral Good",
+				"Chaotic Good",
+				"Lawful Neutral",
+				"Neutral",
+				"Chaotic Neutral",
+				"Lawful Evil",
+				"Neutral Evil",
+				"Chaotic Evil",
+				"Unaligned",
+				"Any Alignment"
+			]
+		},
+		"ac": {
+			"label": "Armor class",
+			"with": [
+				"ac_class"
+			]
+		},
+		"ac_class": {
+			"label": "Armor description"
+		},
+		"hp": {
+			"label": "Hit points",
+			"with": [
+				"hit_dice"
+			],
+			"helper": "dnd5e.hitPoints",
+			"averages": false
+		},
+		"hit_points": {
+			"label": "Hit points",
+			"with": [
+				"hit_dice"
+			],
+			"helper": "dnd5e.hitPoints",
+			"averages": false
+		},
+		"hit_dice": {
+			"helper": "dnd5e.hitDice",
+			"averages": false
+		},
+		"cr": {
+			"label": "Challenge rating"
+		},
+		"saves": {
+			"input": "dnd5e.saves"
+		},
+		"skillsaves": {
+			"label": "Skills",
+			"input": "dnd5e.skills"
+		},
+		"senses": {
+			"helper": "dnd5e.passivePerception"
+		},
+		"spells": {
+			"input": "spells"
+		},
+		"image": {
+			"input": "image"
+		},
+		"legendary": {
+			"input": "checkbox",
+			"onlyIfSet": true,
+			"note": "Old flag: legendary is now calculated from Legendary Actions or Resistance. Uncheck to remove it."
+		},
+		"actions": {
+			"related": [
+				"actions",
+				"bonus_actions",
+				"reactions",
+				"legendary_actions",
+				"mythic_actions",
+				"lair_actions"
+			]
+		},
+		"bonus_actions": {
+			"related": [
+				"actions",
+				"bonus_actions",
+				"reactions",
+				"legendary_actions",
+				"mythic_actions",
+				"lair_actions"
+			]
+		},
+		"reactions": {
+			"related": [
+				"actions",
+				"bonus_actions",
+				"reactions",
+				"legendary_actions",
+				"mythic_actions",
+				"lair_actions"
+			]
+		},
+		"legendary_actions": {
+			"related": [
+				"actions",
+				"bonus_actions",
+				"reactions",
+				"legendary_actions",
+				"mythic_actions",
+				"lair_actions"
+			]
+		},
+		"mythic_actions": {
+			"related": [
+				"actions",
+				"bonus_actions",
+				"reactions",
+				"legendary_actions",
+				"mythic_actions",
+				"lair_actions"
+			]
+		},
+		"lair_actions": {
+			"related": [
+				"actions",
+				"bonus_actions",
+				"reactions",
+				"legendary_actions",
+				"mythic_actions",
+				"lair_actions"
+			]
+		},
+		"stats": {
+			"label": "Ability scores",
+			"input": "scores"
+		}
+	}
+}

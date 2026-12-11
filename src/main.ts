@@ -1,5 +1,6 @@
 import { Notice, Plugin, PluginSettingTab, Setting, TFile, normalizePath, type App } from "obsidian";
 import { EditSession } from "./session";
+import { SYSTEMS } from "./systems";
 import type { FantasyStatblocksApi, StatblockRenderContext } from "./types";
 
 interface Settings {
@@ -7,23 +8,26 @@ interface Settings {
 	readOnlyPaths: string[];
 	/** Start edit mode for statblocks in the editing view (Live Preview). */
 	editInEditingView: boolean;
-	/** Calculated saves, skills, HP, passive Perception, attack/DC references. */
-	dnd5eHelpers: boolean;
-	/** Add averages to dice in D&D texts when saving: "(2d10)" → "11 (2d10)". */
+	/** System for layouts without editor settings ("dnd5e", "daggerheart", "" for none). */
+	defaultSystem: string;
+	/** Add averages to dice in texts when saving: "(2d10)" → "11 (2d10)". */
 	diceAverages: boolean;
-	/** Spell notes to link spells to. */
+	/** Spell notes to link spells to, unless the layout sets a folder. */
 	spellFolder: string;
-	/** Where images for statblocks are picked from. */
+	/** Where images are picked from, unless the layout sets a folder. */
 	attachmentFolder: string;
+	/** New frontmatter keys go before keys matching these ("dh_*", "qty"). */
+	lastKeys: string[];
 }
 
 const DEFAULT_SETTINGS: Settings = {
 	readOnlyPaths: ["5-Compendium/Systems/DND-CLI/"],
 	editInEditingView: true,
-	dnd5eHelpers: true,
+	defaultSystem: "dnd5e",
 	diceAverages: true,
 	spellFolder: "5-Compendium/Systems/DND-CLI/spells/",
-	attachmentFolder: "ZZ_Attachments/"
+	attachmentFolder: "ZZ_Attachments/",
+	lastKeys: ["dh_*", "qty"]
 };
 
 /** How long to wait for a rendered statblock to be attached to the page. */
@@ -39,7 +43,11 @@ export default class StatblockEditorPlugin extends Plugin {
 	}
 
 	async onload() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const saved = (await this.loadData()) ?? {};
+		// Before layouts had editor settings: one switch for the D&D helpers.
+		if (saved.dnd5eHelpers === false && saved.defaultSystem == null) saved.defaultSystem = "";
+		delete saved.dnd5eHelpers;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
 		this.addSettingTab(new EditorSettingTab(this.app, this));
 
 		// Fantasy Statblocks may load after this plugin.
@@ -200,20 +208,22 @@ class EditorSettingTab extends PluginSettingTab {
 				})
 			);
 		new Setting(containerEl)
-			.setName("D&D 5e helpers")
+			.setName("System for other layouts")
 			.setDesc(
-				"Calculate saves and skills from ability scores and CR, hit points from hit dice, passive Perception, and show attack bonuses and save DCs while editing actions."
+				'Layouts can say how the editor shows their fields and which calculations it offers ("editor" in the layout JSON, see the README). Layouts without it use this system\'s defaults.'
 			)
-			.addToggle((toggle) =>
-				toggle.setValue(this.plugin.settings.dnd5eHelpers).onChange(async (value) => {
-					this.plugin.settings.dnd5eHelpers = value;
+			.addDropdown((dropdown) => {
+				dropdown.addOption("", "None (plain fields)");
+				for (const system of Object.values(SYSTEMS)) dropdown.addOption(system.id, system.label);
+				dropdown.setValue(this.plugin.settings.defaultSystem).onChange(async (value) => {
+					this.plugin.settings.defaultSystem = value;
 					await this.plugin.saveSettings();
-				})
-			);
+				});
+			});
 		new Setting(containerEl)
 			.setName("Add dice averages")
 			.setDesc(
-				'When saving D&D traits and texts, add averages to dice: "(2d10)" becomes "11 (2d10)", "2d8 + 4" becomes "13 (2d8 + 4)". Daggerheart fields are left alone. Wrong averages are always flagged.'
+				'When saving traits and texts, add averages to dice: "(2d10)" becomes "11 (2d10)", "2d8 + 4" becomes "13 (2d8 + 4)". Only for systems with averages (D&D 5e); wrong averages are always flagged.'
 			)
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.diceAverages).onChange(async (value) => {
@@ -223,7 +233,7 @@ class EditorSettingTab extends PluginSettingTab {
 			);
 		new Setting(containerEl)
 			.setName("Spell notes")
-			.setDesc("Folder with spell notes. Spells you add are linked to them when saving. Empty: don't link.")
+			.setDesc("Folder with spell notes. Spells you add are linked to them when saving, unless the layout sets a folder. Empty: don't link.")
 			.addText((text) =>
 				text.setValue(this.plugin.settings.spellFolder).onChange(async (value) => {
 					this.plugin.settings.spellFolder = value.trim();
@@ -232,10 +242,22 @@ class EditorSettingTab extends PluginSettingTab {
 			);
 		new Setting(containerEl)
 			.setName("Image folder")
-			.setDesc("Folder to choose statblock images from. Empty: the whole vault.")
+			.setDesc("Folder to choose statblock images from, unless the layout sets one. Empty: the whole vault.")
 			.addText((text) =>
 				text.setValue(this.plugin.settings.attachmentFolder).onChange(async (value) => {
 					this.plugin.settings.attachmentFolder = value.trim();
+					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName("Keys that stay last")
+			.setDesc('New frontmatter keys go before these, e.g. "dh_*" (all keys starting with dh_) and "qty". One per line.')
+			.addTextArea((text) =>
+				text.setValue(this.plugin.settings.lastKeys.join("\n")).onChange(async (value) => {
+					this.plugin.settings.lastKeys = value
+						.split("\n")
+						.map((v) => v.trim())
+						.filter((v) => v.length);
 					await this.plugin.saveSettings();
 				})
 			);

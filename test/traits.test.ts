@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyTraitRows, canSwap, isFixed, planTraitRows, relatedLists, resolveTraits, rowsFor, traitCatalog, type TraitRow } from "../src/traits";
+import { applyTraitRows, canSwap, isFixed, planTraitRows, resolveTraits, rowsFor, traitCatalog, type TraitRow } from "../src/traits";
 import type { Creature } from "../src/types";
 
 const parent: Creature = {
@@ -184,14 +184,12 @@ test("trait catalog: one list from all creatures, duplicates once, own creature 
 	);
 });
 
-test("action lists search each other, traits only traits", () => {
-	assert.deepEqual(relatedLists("traits"), ["traits"]);
-	assert.deepEqual(relatedLists("bonus_actions").slice(0, 3), ["bonus_actions", "actions", "reactions"]);
+test("the catalog searches the given lists, the first one first", () => {
 	const creatures: Creature[] = [
 		{ name: "Wolf", actions: [{ name: "Bite" }], traits: [{ name: "Pack Tactics" }] },
 		{ name: "Knight", reactions: [{ name: "Parry" }], bonus_actions: [{ name: "Rally" }] }
 	];
-	const catalog = traitCatalog(creatures, relatedLists("bonus_actions"));
+	const catalog = traitCatalog(creatures, ["bonus_actions", "actions", "reactions"]);
 	assert.deepEqual(
 		catalog.map((c) => `${c.trait.name}/${c.property}`),
 		["Rally/bonus_actions", "Bite/actions", "Parry/reactions"]

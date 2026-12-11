@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockLabel, editableFields, fieldsInCode, fieldsOfBlock, findBlock, hiddenBlocks, shownFields } from "../src/fields";
+import { blockLabel, editableFields, fieldsInCode, fieldsOfBlock, findBlock, hiddenBlocks, shownFields, fieldLabel } from "../src/fields";
+import { FieldSettings, PRESETS } from "../src/config";
 import type { Layout } from "../src/types";
 
 const layout: Layout = {
@@ -52,7 +53,11 @@ test("fields of a block include what its callback reads", () => {
 });
 
 test("labels", () => {
-	assert.equal(blockLabel(findBlock(layout.blocks, "js2", layouts)!, layouts), "Ability scores");
+	// Labels come from the layout's editor settings (here the D&D preset).
+	const dnd = new FieldSettings(PRESETS.dnd5e);
+	const label = (f: string) => dnd.of(f).label ?? fieldLabel(f);
+	assert.equal(blockLabel(findBlock(layout.blocks, "js2", layouts)!, layouts, label), "Ability scores, Saves");
+	assert.equal(blockLabel(findBlock(layout.blocks, "js2", layouts)!, layouts), "Stats, Saves");
 	assert.equal(blockLabel(findBlock(layout.blocks, "t", layouts)!, layouts), "Actions");
 });
 
@@ -127,5 +132,8 @@ test("aliases read first replace the layout's field; other extra fields only whe
 test("labels are tidy", () => {
 	assert.equal(blockLabel({ id: "a", type: "property", properties: ["m"], display: "Motives & Tactics:" }, []), "Motives & Tactics");
 	assert.equal(blockLabel({ id: "b", type: "text", properties: ["spellsNotes"], heading: "" }, []), "Spells notes");
-	assert.equal(blockLabel({ id: "c", type: "text", properties: ["dh_desc"], callback: "monster.description" }, []), "Description");
+	const dh = new FieldSettings(PRESETS.daggerheart);
+	const block = { id: "c", type: "text", properties: ["dh_desc"], callback: "monster.description" };
+	assert.equal(blockLabel(block, [], (f) => dh.of(f).label ?? fieldLabel(f)), "Description");
+	assert.equal(blockLabel(block, []), "Dh desc, Description");
 });

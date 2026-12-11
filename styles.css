@@ -163,7 +163,8 @@
 
 .sbe-stats {
 	display: grid;
-	grid-template-columns: repeat(6, 1fr);
+	/* Up to 6 per row; tables with more headers wrap. */
+	grid-template-columns: repeat(var(--sbe-columns, 6), 1fr);
 	gap: var(--size-4-2);
 }
 .sbe-stat {
@@ -397,10 +398,6 @@ button.sbe-type.is-active {
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 }
-.sbe-legendary-note {
-	margin-top: var(--size-4-2);
-}
-
 /* Copying entries from other creatures */
 .sbe-add-buttons {
 	display: flex;

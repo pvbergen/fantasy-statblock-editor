@@ -1,0 +1,51 @@
+{
+	"system": "daggerheart",
+	"fields": {
+		"dh_tier": {
+			"label": "Tier",
+			"input": "select",
+			"options": [
+				1,
+				2,
+				3,
+				4
+			]
+		},
+		"dh_desc": {
+			"label": "Description",
+			"input": "textarea"
+		},
+		"dh_motives_and_tactics": {
+			"label": "Motives and tactics",
+			"input": "textarea"
+		},
+		"dh_difficulty": {
+			"label": "Difficulty"
+		},
+		"dh_thresholds": {
+			"label": "Thresholds"
+		},
+		"dh_hp": {
+			"label": "HP"
+		},
+		"dh_stress": {
+			"label": "Stress"
+		},
+		"dh_atk": {
+			"label": "Attack modifier"
+		},
+		"dh_attack": {
+			"label": "Attack"
+		},
+		"dh_experience": {
+			"label": "Experience",
+			"input": "textarea"
+		},
+		"dh_features": {
+			"label": "Features"
+		},
+		"image": {
+			"input": "image"
+		}
+	}
+}

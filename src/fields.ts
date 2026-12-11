@@ -179,20 +179,9 @@ export function shownFields(fields: BlockFields, used: (field: string) => boolea
 	return shown.length ? shown : fields.secondary;
 }
 
-/** Readable name of a field: `damage_immunities` → "Damage immunities". */
+/** Readable name of a field: `damage_immunities` → "Damage immunities". Layouts can set better labels. */
 export function fieldLabel(field: string): string {
-	const known: Record<string, string> = {
-		ac: "Armor class",
-		hp: "Hit points",
-		cr: "Challenge rating",
-		skillsaves: "Skills",
-		dh_hp: "HP",
-		dh_atk: "Attack modifier",
-		dh_desc: "Description"
-	};
-	if (known[field]) return known[field];
 	const words = field
-		.replace(/^dh_/, "")
 		.replace(/([a-z])([A-Z])/g, "$1 $2")
 		.replace(/[_-]+/g, " ")
 		.trim()
@@ -201,16 +190,14 @@ export function fieldLabel(field: string): string {
 }
 
 /** Readable name of a block, for the editor's title and the "Add" menu. */
-export function blockLabel(block: LayoutBlock, layouts: Layout[]): string {
+export function blockLabel(block: LayoutBlock, layouts: Layout[], label: (field: string) => string = fieldLabel): string {
 	const tidy = (text: string) => text.trim().replace(/:$/, "");
 	if (block.heading?.trim()) return tidy(block.heading);
 	if (block.display?.trim()) return tidy(block.display);
 	if (block.type == "heading" && block.properties?.includes("name")) return "Name";
 	if (block.type == "subheading") return "Type line";
-	if (block.type == "table" && block.properties?.includes("stats")) return "Ability scores";
 	const fields = fieldsOfBlock(block, layouts);
-	if (fields.includes("stats")) return "Ability scores";
-	return fields.length ? [...new Set(fields.map(fieldLabel))].join(", ") : block.type;
+	return fields.length ? [...new Set(fields.map(label))].join(", ") : block.type;
 }
 
 /** True if a value would be shown (Fantasy Statblocks' notion of "set"). */

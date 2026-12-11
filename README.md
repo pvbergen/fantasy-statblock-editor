@@ -27,29 +27,67 @@ Each field shows where its value comes from: *this note*, *from Assassin (XMM)* 
   - own entries can be reordered within their list.
 - Notes in read-only folders (setting; default `5-Compendium/Systems/DND-CLI/`) are never edited. Make a note that extends the creature instead.
 
+### Layout settings (`editor` in the layout JSON)
+
+How the editor shows a field and which calculations help with it is part of the layout, next to what the layout renders. Fantasy Statblocks ignores the extra keys and keeps them when you edit the layout in its settings. (Duplicating a layout keeps only its blocks, like its CSS settings.)
+
+```json
+{
+  "name": "DnD 2024 Monster",
+  "editor": {
+    "system": "dnd5e",
+    "fields": {
+      "size": { "input": "select", "options": ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"] },
+      "type": { "input": "multiselect", "options": ["Aberration", "Beast", "…"], "other": true },
+      "hp": { "label": "Hit points", "with": ["hit_dice"], "helper": "dnd5e.hitPoints" },
+      "actions": { "related": ["bonus_actions", "reactions", "legendary_actions"] }
+    }
+  },
+  "blocks": [
+    { "type": "property", "properties": ["ac"], "editor": { "add": ["ac_class"] } }
+  ]
+}
+```
+
+- `system`: the game system whose calculations the layout uses: `dnd5e`, `daggerheart` (no calculations yet) or none.
+- `fields`, per frontmatter field (on the layout, or on a block for that block only):
+  - `label`: shown instead of the field name.
+  - `input`: `text`, `textarea`, `lines`, `select`, `multiselect`, `checkbox`, `image`, `entries`, `spells`, `scores`, `yaml`, `traits`, or a system's input (`dnd5e.saves`, `dnd5e.skills`). Without it, the block type decides (traits, table → scores, saves/spells → entries, image) and then the value.
+  - `options` (select, multiselect; numbers stay numbers), `other` (multiselect: own values allowed).
+  - `folder`: image folder to pick from, or the spell notes to link (else the plugin settings).
+  - `with`: fields edited together with this one, shown right after it.
+  - `related`: lists *Add from another creature…* also searches.
+  - `onlyIfSet`: only shown if the note or a parent has the key (old flags).
+  - `note`: text under the input. `helper`: a system calculation (below). `averages: false`: no dice averages in this field.
+- Blocks: `editor.add` adds fields to the block's editor; `editor.fields` overrides the layout's settings for the block.
+
+Layouts without `editor` use the defaults of the system chosen in the settings (*System for other layouts*). They're in `presets/dnd5e.json` and `presets/daggerheart.json`, in the same format, and are a good start to copy into a layout.
+
+The same settings work for any layout: Daggerheart adversaries (`dh_*` fields, tier as a dropdown) and, once Fantasy Statblocks supports it for items, item layouts.
+
 ### D&D 5e helpers
 
-On by default (settings *D&D 5e helpers* and *Add dice averages*). They suggest; nothing changes unless you click or save:
+For layouts with `"system": "dnd5e"` (the default for layouts without settings). The calculations are named in the layout (`helper`, `input`), so other layouts can use them too. They suggest; nothing changes unless you click or save:
 
-- **Saves:** a checkbox per ability; checking fills in modifier + proficiency bonus (from CR). A *calc* link appears when a stored value differs from the calculation, e.g. after changing stats or CR. In the ability block, saves follow the stats you're typing.
-- **Skills:** listed with *Proficient*/*Expertise*; *Add skill…* adds one with its calculated value. Misspelled skills are flagged with a suggestion (*Atletics → Athletics*).
-- **Hit points:** hit dice for size and CON from a number of dice (18 → `18d8 + 72`), and `hp` from the hit dice (filled in together when you use the suggested hit dice) in the vault's format `153 | 90 - 216` (average | range).
-- **Senses:** `passive Perception` from the Perception skill, else Wisdom.
+- **Saves** (`dnd5e.saves`): a checkbox per ability; checking fills in modifier + proficiency bonus (from CR). A *calc* link appears when a stored value differs from the calculation, e.g. after changing stats or CR. In the ability block, saves follow the stats you're typing.
+- **Skills** (`dnd5e.skills`): listed with *Proficient*/*Expertise*; *Add skill…* adds one with its calculated value. Misspelled skills are flagged with a suggestion (*Atletics → Athletics*).
+- **Hit points** (`dnd5e.hitPoints`, `dnd5e.hitDice`): hit dice for size and CON from a number of dice (18 → `18d8 + 72`), and `hp` from the hit dice (filled in together when you use the suggested hit dice) in the vault's format `153 | 90 - 216` (average | range).
+- **Senses** (`dnd5e.passivePerception`): `passive Perception` from the Perception skill, else Wisdom.
 - **Actions and traits:** attack bonus and save DC per ability above the list; click one to insert it at the cursor. Spells show the spell save DC and attack bonus for Int/Wis/Cha.
-- **Dice averages:** when saving edited D&D traits and text blocks, `(2d10)` → `11 (2d10)` and `2d8 + 4` → `13 (2d8 + 4)` (rounded down like the books). Wrong averages are flagged with *Fix*. Dice in `inline code` (dice rollers), without a count (`d20`) and in Daggerheart fields (`dh_*`) are left alone.
-- **Size and alignment** are dropdowns, **type** is a set of toggles for the creature types plus your own (e.g. `elf`). Values are written lowercase like the vault's notes (or in the note's casing), types as a list.
+- **Dice averages:** when saving edited D&D traits and text blocks, `(2d10)` → `11 (2d10)` and `2d8 + 4` → `13 (2d8 + 4)` (rounded down like the books). Wrong averages are flagged with *Fix*. Dice in `inline code` (dice rollers), without a count (`d20`), after DC or level, and in fields with `"averages": false` are left alone. Systems without averages (Daggerheart) never get them.
+- **Size and alignment** are dropdowns, **type** is a set of toggles for the creature types plus your own (e.g. `elf`); the choices come from the layout (`select`, `multiselect`). Values are written lowercase like the vault's notes (or in the note's casing), types as a list.
 - **Skills** are kept in alphabetical order when you add or rename one.
 - **Spells** you add or edit are linked to the spell notes when saving (setting *Spell notes*), in the books' format `[Fire Bolt](…/spells/fire-bolt-xphb.md)`. "Firebolt" finds "Fire Bolt"; the 2024 version wins if a spell exists twice. Spells without a note are listed.
 - **Images:** *Choose…* opens a search over the image folder (setting *Image folder*), newest first, with thumbnails; the editor shows a preview.
-- **Armor description** (`ac_class`, shown as "AC 18 (natural armor)") is always offered next to AC.
-- **Legendary** is calculated, not stored: Legendary Actions or a trait starting with "Legendary Resistance". The name editor says whether and why a creature counts as legendary. The layout marks it next to the name (see `scratch/layout-legendary.py` in the vault project).
+- **Armor description** (`ac_class`, shown as "AC 18 (natural armor)") is offered next to AC (`"with": ["ac_class"]`).
+- **Legendary** is calculated, not stored: Legendary Actions or a trait starting with "Legendary Resistance". The name editor says whether and why a creature counts as legendary (`dnd5e.legendary`). The layout marks it next to the name (see `scratch/layout-legendary.py` in the vault project).
 - **Template leftovers** like `XX`, `+X`, `YdZ`, `name 2` or `desc` are flagged.
 
 Existing formats are kept: saves and skills as `- CON: 7`, `- name: CON / desc: 7`, a map or text, in the note's order and casing.
 
 ### Copying traits and actions from other creatures
 
-*Add from another creature…* below a list searches every creature in the bestiary, including the imported books, by entry, creature or list name. Traits search traits; actions, bonus actions, reactions, legendary, mythic and lair actions search each other (the list being edited first), so e.g. an action can become a legendary action. The chosen entry is added as a new one; adapt its text (e.g. "the dragon") afterwards.
+*Add from another creature…* below a list searches every creature in the bestiary, including the imported books, by entry, creature or list name. A list searches itself first, then the lists the layout names in `related`: in the D&D defaults, actions, bonus actions, reactions, legendary, mythic and lair actions search each other, so e.g. an action can become a legendary action. The chosen entry is added as a new one; adapt its text (e.g. "the dragon") afterwards.
 
 ### Reordering traits and actions
 
@@ -63,11 +101,11 @@ Use the arrows to move entries. Moving the note's own entries just reorders them
 
 ### Where new keys go
 
-New keys are inserted where the vault's notes keep them: general and D&D fields first, then `dh_*`, then `qty`. Existing keys keep their position. Obsidian rewrites the frontmatter when saving (`processFrontMatter`), so quoting and line breaks may change.
+New keys go before the keys in the setting *Keys that stay last* (default `dh_*`, then `qty`), so they land where the vault's notes keep them. Existing keys keep their position. Obsidian rewrites the frontmatter when saving (`processFrontMatter`), so quoting and line breaks may change.
 
 ## How it finds the fields
 
-Fantasy Statblocks tags every rendered block with its layout block id. The editor looks the block up in the layout and takes its `properties` plus every `monster.<field>` / `monster["field"]` that its callback, JavaScript code or conditions read. Fields the code only assigns (`monster.pb = …`) are treated as computed. Blocks without any such field (pure JavaScript output) can't be edited.
+Fantasy Statblocks tags every rendered block with its layout block id. The editor looks the block up in the layout and takes its `properties` plus every `monster.<field>` / `monster["field"]` that its callback, JavaScript code or conditions read, then adds the block's `editor.add` and the fields' `with`. Fields the code only assigns (`monster.pb = …`) are treated as computed. Blocks without any such field (pure JavaScript output) can't be edited.
 
 ## Development
 
@@ -83,10 +121,10 @@ Copy `main.js`, `manifest.json` and `styles.css` to `<vault>/.obsidian/plugins/f
 
 Noted during development; not needed for the first version.
 
-1. **Editable fields declared in the layout.** Field detection scans callback code. A block option like `editFields: ["hp", "hit_dice"]` (and a way to mark computed values) would make it exact, e.g. for code that builds field names dynamically.
+1. ~~**Editable fields declared in the layout.**~~ Done in the editor without changing Fantasy Statblocks: blocks and layouts carry an `editor` key (see *Layout settings*).
 2. ~~**Render event.**~~ Done: `api.onRender()` (used for edit mode in the editing view). Could also keep the selected block highlighted across re-renders.
 3. **Raw creature with path.** `getCreatureSource(name)` returning the unmerged definition and its note; the editor currently re-reads the note itself.
-4. **Items.** `ItemAPI` equivalents of `getCreaturePath`/`getExtensions`, if items get an editor later.
+4. **Items.** The editor's settings and inputs work for item layouts already; what's missing is in Fantasy Statblocks: `preview` and `setShowEmpty` for `ItemBlockRenderer` (render context), `getExtensions`/`getCreaturePath` for items (a `kind` parameter), and item entries for *Add from another creature…*. Then the editor's two `kind == "monster"` checks in `main.ts` can go.
 5. **Spell entries.** Tag rendered spell lines with their index (like `data-statblock-trait`), to jump to the clicked line.
 
 Found along the way (a bug, not an extension): when an *ancestor* of a rendered creature changes, `StatBlockRenderer` sets `this.monster` to the ancestor (`fantasy-statblocks:bestiary:creature-added` handler in `src/view/statblock.ts`), so the statblock may show the parent until the note is reopened.
