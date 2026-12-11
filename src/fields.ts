@@ -123,6 +123,14 @@ export interface BlockFields {
  * fields computed by layout code are left out of `secondary`.
  */
 export function editableFields(block: LayoutBlock, layout: Layout, layouts: Layout[]): BlockFields {
+	if (CONTAINER_TYPES.has(block.type)) {
+		// A group of lines (e.g. AC and initiative): each line's fields, combined.
+		const parts = leafBlocks([block], layouts).map((leaf) => editableFields(leaf, layout, layouts));
+		const primary = [...new Set(parts.flatMap((p) => p.primary))];
+		const secondary = [...new Set(parts.flatMap((p) => p.secondary))].filter((f) => !primary.includes(f));
+		const codeOrder = [...new Set(parts.flatMap((p) => p.codeOrder))];
+		return { primary, secondary, codeOrder };
+	}
 	const leaves = leafBlocks(layout.blocks, layouts);
 	const computed = new Set<string>();
 	for (const leaf of leaves) {

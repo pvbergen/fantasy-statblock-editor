@@ -2,7 +2,7 @@
 import { Notice, setIcon } from "obsidian";
 import { ChoiceEditor, SavesEditor, SkillsEditor, TypeEditor } from "./dnd-editors";
 import { modifiers, proficiencyBonus } from "./dnd5e";
-import { TraitListEditor, ValueEditor, type EditorHost, type FieldEditor, type Rules } from "./field-editors";
+import { CheckboxEditor, TraitListEditor, ValueEditor, type EditorHost, type FieldEditor, type Rules } from "./field-editors";
 import { blockLabel, hasValue, shownFields, type BlockFields } from "./fields";
 import type { CreatureData, EditSession } from "./session";
 import type { LayoutBlock } from "./types";
@@ -110,7 +110,9 @@ export class BlockEditor implements EditorHost {
 								? new ChoiceEditor(body, this, field)
 								: dnd && field == "type"
 									? new TypeEditor(body, this, field)
-									: new ValueEditor(body, this, field);
+									: field == "legendary" || typeof this.data.resolved[field] == "boolean"
+										? new CheckboxEditor(body, this, field)
+										: new ValueEditor(body, this, field);
 			this.fieldEditors.push(editor);
 		};
 		const { data } = this;
@@ -133,7 +135,12 @@ export class BlockEditor implements EditorHost {
 
 	private focusFirst() {
 		const highlighted = this.el.querySelector<HTMLElement>(".sbe-trait.is-target textarea, .sbe-trait.is-target input");
-		const first = highlighted ?? this.el.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled])");
+		// The first control in the editor, e.g. the size dropdown of the type line.
+		const first =
+			highlighted ??
+			this.el.querySelector<HTMLElement>(
+				"select:not([disabled]), input:not([disabled]):not([type=checkbox]), textarea:not([disabled])"
+			);
 		(first ?? this.el).focus();
 		this.el.querySelector(".sbe-trait.is-target")?.scrollIntoView({ block: "nearest" });
 	}

@@ -712,3 +712,30 @@ export function autosize(textarea: HTMLTextAreaElement) {
 	textarea.addEventListener("input", resize);
 	requestAnimationFrame(resize);
 }
+
+/** Yes/no fields like `legendary`. Unchecking removes the key, or sets false over an inherited true. */
+export class CheckboxEditor extends FieldBase {
+	private box: HTMLInputElement;
+
+	constructor(parent: HTMLElement, host: EditorHost, field: string) {
+		super(parent, host, field);
+		const label = this.inputEl.createEl("label", { cls: "sbe-checkbox" });
+		this.box = label.createEl("input", { type: "checkbox" });
+		this.box.checked = isTrue(this.initial);
+		label.appendText(field == "legendary" ? " Legendary: initiative uses twice the proficiency bonus" : " Yes");
+		this.box.addEventListener("change", () => this.box.dispatchEvent(new Event("input", { bubbles: true })));
+		this.finish();
+	}
+
+	protected read(): unknown {
+		if (this.box.checked) return isTrue(this.initial) ? this.initial : true;
+		if (!isTrue(this.initial)) return this.initial;
+		return isTrue(this.inherited) ? false : undefined;
+	}
+}
+
+/** Truthy like the layout code sees it ("false" and "no" count as false). */
+export function isTrue(value: unknown): boolean {
+	if (typeof value == "string") return !["", "false", "no", "0"].includes(value.trim().toLowerCase());
+	return Boolean(value);
+}

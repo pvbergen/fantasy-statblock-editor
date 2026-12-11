@@ -90,6 +90,28 @@ test("editable fields: own properties first, others' fields and computed ones le
 	assert.deepEqual(fields("hp").codeOrder, ["hit_points", "hp"]);
 });
 
+test("a group of lines combines each line's fields; fields edited elsewhere stay out", () => {
+	const l: Layout = {
+		id: "l",
+		name: "L",
+		blocks: [
+			{
+				id: "line",
+				type: "inline",
+				nested: [
+					{ id: "ac", type: "property", properties: ["ac"], callback: "monster.ac + monster.ac_class" },
+					{ id: "init", type: "property", properties: ["initiative"], callback: "monster.stats[1] + monster.legendary + monster.traits" }
+				]
+			},
+			{ id: "abilities", type: "property", properties: ["stats"] },
+			{ id: "traits", type: "traits", properties: ["traits"] }
+		]
+	};
+	const fields = editableFields(findBlock(l.blocks, "line", [l])!, l, [l]);
+	assert.deepEqual(fields.primary, ["ac", "initiative"]);
+	assert.deepEqual(fields.secondary, ["ac_class", "legendary"]);
+});
+
 test("aliases read first replace the layout's field; other extra fields only when used", () => {
 	const hp = { primary: ["hp"], secondary: ["hit_points", "hit_dice"], codeOrder: ["hit_points", "hp", "hit_dice"] };
 	assert.deepEqual(shownFields(hp, (f) => f == "hit_points"), ["hit_points"]);
