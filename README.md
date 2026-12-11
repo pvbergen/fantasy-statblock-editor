@@ -37,9 +37,15 @@ On by default (settings *D&D 5e helpers* and *Add dice averages*). They suggest;
 - **Senses:** `passive Perception` from the Perception skill, else Wisdom.
 - **Actions and traits:** attack bonus and save DC per ability above the list; click one to insert it at the cursor. Spells show the spell save DC and attack bonus for Int/Wis/Cha.
 - **Dice averages:** when saving edited D&D traits and text blocks, `(2d10)` → `11 (2d10)` and `2d8 + 4` → `13 (2d8 + 4)` (rounded down like the books). Wrong averages are flagged with *Fix*. Dice in `inline code` (dice rollers), without a count (`d20`) and in Daggerheart fields (`dh_*`) are left alone.
+- **Size and alignment** are dropdowns, **type** is a set of toggles for the creature types plus your own (e.g. `elf`). Values are written lowercase like the vault's notes (or in the note's casing), types as a list.
+- **Skills** are kept in alphabetical order when you add or rename one.
 - **Template leftovers** like `XX`, `+X`, `YdZ`, `name 2` or `desc` are flagged.
 
 Existing formats are kept: saves and skills as `- CON: 7`, `- name: CON / desc: 7`, a map or text, in the note's order and casing.
+
+### Reordering traits and actions
+
+Use the arrows to move entries. Moving the note's own entries just reorders them. If an order needs inherited entries to move (e.g. a new action before the parent's), the editor says so and copies the list into the note: the parent's entries are removed with `actions-` and added again with `actions+` in the new order, so later changes to the parent no longer reach them. Entries the parent adds with `actions+` always come first; such orders can't be saved.
 
 ### What's read-only
 

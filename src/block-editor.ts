@@ -1,6 +1,6 @@
 /** The editor that opens next to a clicked block. */
 import { Notice, setIcon } from "obsidian";
-import { SavesEditor, SkillsEditor } from "./dnd-editors";
+import { ChoiceEditor, SavesEditor, SkillsEditor, TypeEditor } from "./dnd-editors";
 import { modifiers, proficiencyBonus } from "./dnd5e";
 import { TraitListEditor, ValueEditor, type EditorHost, type FieldEditor, type Rules } from "./field-editors";
 import { blockLabel, hasValue, shownFields, type BlockFields } from "./fields";
@@ -106,7 +106,11 @@ export class BlockEditor implements EditorHost {
 						? new SavesEditor(body, this, field)
 						: dnd && field == "skillsaves"
 							? new SkillsEditor(body, this, field)
-							: new ValueEditor(body, this, field);
+							: dnd && (field == "size" || field == "alignment")
+								? new ChoiceEditor(body, this, field)
+								: dnd && field == "type"
+									? new TypeEditor(body, this, field)
+									: new ValueEditor(body, this, field);
 			this.fieldEditors.push(editor);
 		};
 		const { data } = this;
@@ -210,6 +214,8 @@ export class BlockEditor implements EditorHost {
 		const target = evt.target as HTMLElement;
 		if (!this.el.contains(target)) return;
 		if (target instanceof HTMLTextAreaElement && !(evt.ctrlKey || evt.metaKey)) return;
+		// Inputs that use Enter themselves (e.g. adding a creature type).
+		if (target.closest("[data-sbe-enter]") && !(evt.ctrlKey || evt.metaKey)) return;
 		evt.preventDefault();
 		evt.stopPropagation();
 		this.save();

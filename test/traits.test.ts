@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyTraitRows, canSwap, resolveTraits, rowsFor, type TraitRow } from "../src/traits";
+import { applyTraitRows, canSwap, planTraitRows, resolveTraits, rowsFor, type TraitRow } from "../src/traits";
 import type { Creature } from "../src/types";
 
 const parent: Creature = {
@@ -114,9 +114,43 @@ test("reordering own traits rewrites the list; inherited ones can't swap", () =>
 	assert.deepEqual(applyTraitRows(plain, "actions", rows, false), {
 		actions: [{ name: "Claw", desc: "d4" }, { name: "Bite", desc: "d6", attack_bonus: 4 }]
 	});
-	const inherited = rowsFor(resolveTraits(chain, "actions"));
-	assert.equal(canSwap(inherited, 0), false);
-	assert.equal(canSwap(inherited, 1), true);
+	assert.equal(canSwap(rows, 1), false);
+});
+
+test("moving an inherited trait copies the list into the note", () => {
+	const golem: Creature = { name: "Golem", actions: [{ name: "Slam", desc: "s" }, { name: "Berserk", desc: "b" }] };
+	const child: Creature = { name: "Salt Golem", extends: "Golem", "actions+": [{ name: "Spike", desc: "p" }] };
+	const rows = rowsFor(resolveTraits([child, golem], "actions"));
+	// Unchanged: nothing to write, nothing copied.
+	assert.deepEqual(planTraitRows(child, "actions", rows, true, [golem]), { changes: {}, copied: false, impossible: false });
+	// Spike first: inherited entries are removed and added again in order.
+	const moved = [rows[2], rows[0], rows[1]];
+	const plan = planTraitRows(child, "actions", moved, true, [golem]);
+	assert.equal(plan.copied, true);
+	assert.equal(plan.impossible, false);
+	assert.deepEqual(plan.changes, {
+		"actions-": [{ name: "Slam" }, { name: "Berserk" }],
+		"actions+": [{ name: "Spike", desc: "p" }, { name: "Slam", desc: "s" }, { name: "Berserk", desc: "b" }]
+	});
+	// The result shows in the wanted order.
+	const result = resolveTraits([{ ...child, ...plan.changes }, golem], "actions").map((t) => t.trait.name);
+	assert.deepEqual(result, ["Spike", "Slam", "Berserk"]);
+});
+
+test("own traits after inherited ones can move before them only by copying", () => {
+	const golem: Creature = { name: "Golem", "actions+": [{ name: "Slam", desc: "s" }] };
+	const child: Creature = { name: "Child", extends: "Golem", "actions+": [{ name: "Spike", desc: "p" }] };
+	const rows = rowsFor(resolveTraits([child, golem], "actions"));
+	const plan = planTraitRows(child, "actions", [rows[1], rows[0]], true, [golem]);
+	assert.equal(plan.impossible, true);
+});
+
+test("without a parent, P and P+ merge into P when reordered", () => {
+	const wolf: Creature = { name: "Wolf", actions: [{ name: "Bite" }], "actions+": [{ name: "Howl" }] };
+	const rows = rowsFor(resolveTraits([wolf], "actions"));
+	const plan = planTraitRows(wolf, "actions", [rows[1], rows[0]], false, []);
+	assert.deepEqual(plan.changes, { actions: [{ name: "Howl" }, { name: "Bite" }], "actions+": undefined });
+	assert.equal(plan.copied, true);
 });
 
 test("deleting a ~ override deletes the inherited trait", () => {

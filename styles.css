@@ -338,3 +338,31 @@
 .sbe-add-skill {
 	align-self: flex-start;
 }
+
+/* Creature types */
+.sbe-types {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+button.sbe-type {
+	font-size: var(--font-ui-smaller);
+	padding: 2px var(--size-4-2);
+	height: auto;
+	box-shadow: none;
+	border: 1px solid var(--background-modifier-border);
+	background: transparent;
+	color: var(--text-muted);
+}
+button.sbe-type.is-active {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+.sbe-type-other {
+	width: 100%;
+}
+.sbe-choice {
+	width: 100%;
+}

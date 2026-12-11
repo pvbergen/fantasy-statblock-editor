@@ -108,15 +108,90 @@ function sameTrait(a: Trait | null, b: Trait): boolean {
 	return a != null && JSON.stringify(a) == JSON.stringify(b);
 }
 
-/** Can rows i and i+1 swap places? Only within the same list of the own note. */
+/** Can rows i and i+1 swap places? Any two rows can; see planTraitRows. */
 export function canSwap(rows: TraitRow[], i: number): boolean {
-	const a = rows[i];
-	const b = rows[i + 1];
-	if (!a || !b) return false;
-	const listOf = (row: TraitRow) =>
-		row.origin == null ? "new" : row.origin.own ? row.origin.key : null;
-	const la = listOf(a);
-	return la != null && la != "-" && la == listOf(b);
+	return i >= 0 && i + 1 < rows.length;
+}
+
+export interface TraitPlan {
+	/** Frontmatter changes; `undefined` deletes a key. */
+	changes: Record<string, Trait[] | undefined>;
+	/**
+	 * The order needed copying the list into the note: inherited entries are
+	 * removed with `P-` and added again with `P+` (or the whole list goes to
+	 * `P` without a parent), so they no longer follow the parent.
+	 */
+	copied: boolean;
+	/** The order can't be stored, e.g. inherited `P+` entries moved. */
+	impossible: boolean;
+}
+
+/**
+ * Plans the trait keys for the rows in their displayed order. Small edits go
+ * to `P`/`P+`/`P-`/`P~` (see applyTraitRows); if the resulting order differs
+ * from the rows' order, the list is copied into the note.
+ * @param ancestors The creature's ancestors, nearest first. Without them the
+ *   order can only be checked for creatures without a parent.
+ */
+export function planTraitRows(
+	own: Creature,
+	property: string,
+	rows: TraitRow[],
+	hasParent: boolean,
+	ancestors: Creature[] = []
+): TraitPlan {
+	const changes = incrementalChanges(own, property, rows, hasParent);
+	if (hasParent && !ancestors.length) return { changes, copied: false, impossible: false };
+	const wanted = rows.filter((r) => !r.deleted && r.trait.name.trim()).map((r) => r.trait.name.trim());
+	const shownOrder = (c: Record<string, unknown>) => {
+		const next: Creature = { ...own };
+		for (const [key, value] of Object.entries(c)) {
+			if (value === undefined) delete next[key];
+			else next[key] = value;
+		}
+		return resolveTraits([next, ...ancestors], property).map((t) => t.trait.name);
+	};
+	const same = (a: string[]) => JSON.stringify(a) == JSON.stringify(wanted);
+	if (same(shownOrder(changes))) return { changes, copied: false, impossible: false };
+
+	// Copy: the whole list in the wanted order.
+	const entry = (row: TraitRow) => (sameTrait(row.original, row.trait) ? row.original! : clean(row.trait));
+	const kept = rows.filter((r) => !r.deleted && r.trait.name.trim());
+	const copy: Record<string, Trait[] | undefined> = {};
+	const drop = (key: string) => {
+		if (key in own) copy[key] = undefined;
+	};
+	if (!ancestors.length) {
+		copy[property] = kept.map(entry);
+		for (const key of ["+", "-", "~"]) drop(`${property}${key}`);
+	} else {
+		// Inherited `P+` entries are always shown first and can't be removed.
+		const fixed = (r: TraitRow) => r.origin != null && !r.origin.own && r.origin.key == "+";
+		const names = new Set(
+			resolveTraits(ancestors, property)
+				.filter((t) => t.origin.key != "+")
+				.map((t) => t.trait.name)
+		);
+		copy[`${property}-`] = names.size ? [...names].map((name) => ({ name })) : undefined;
+		if (!copy[`${property}-`]) drop(`${property}-`);
+		const added = kept.filter((r) => !fixed(r)).map(entry);
+		copy[`${property}+`] = added.length ? added : undefined;
+		if (!added.length) drop(`${property}+`);
+		drop(property);
+		drop(`${property}~`);
+	}
+	return { changes: copy, copied: true, impossible: !same(shownOrder(copy)) };
+}
+
+/** The trait keys after editing; see planTraitRows. */
+export function applyTraitRows(
+	own: Creature,
+	property: string,
+	rows: TraitRow[],
+	hasParent: boolean,
+	ancestors: Creature[] = []
+): Record<string, Trait[] | undefined> {
+	return planTraitRows(own, property, rows, hasParent, ancestors).changes;
 }
 
 /**
@@ -127,7 +202,7 @@ export function canSwap(rows: TraitRow[], i: number): boolean {
  *   to `P+` then (the vault's convention), else to `P`.
  * @returns The new value of each changed key; `undefined` means "delete it".
  */
-export function applyTraitRows(
+function incrementalChanges(
 	own: Creature,
 	property: string,
 	rows: TraitRow[],

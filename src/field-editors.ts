@@ -15,7 +15,7 @@ import {
 } from "./dnd5e";
 import { fieldLabel, hasValue } from "./fields";
 import type { CreatureData } from "./session";
-import { applyTraitRows, canSwap, resolveTraits, rowsFor, type TraitRow } from "./traits";
+import { canSwap, planTraitRows, resolveTraits, rowsFor, type TraitRow } from "./traits";
 import type { Creature, LayoutBlock } from "./types";
 import {
 	ABILITIES,
@@ -523,6 +523,7 @@ export class TraitListEditor implements FieldEditor {
 	private rows: TraitRow[];
 	private listEl: HTMLElement;
 	private referenceEl: HTMLElement;
+	private orderEl: HTMLElement;
 	private rowHints: (() => void)[] = [];
 	private readonly chain: Creature[];
 
@@ -548,6 +549,7 @@ export class TraitListEditor implements FieldEditor {
 			el.createDiv({ cls: "sbe-field-note", text: "Set in the code block; change it there." });
 		}
 		this.referenceEl = el.createDiv("sbe-reference");
+		this.orderEl = el.createDiv("sbe-hints");
 		this.listEl = el.createDiv("sbe-trait-list");
 		this.draw(host.traitIndex);
 		this.renderReference();
@@ -607,6 +609,7 @@ export class TraitListEditor implements FieldEditor {
 			button(row.deleted ? "undo-2" : "trash-2", row.deleted ? "Keep" : "Delete", () => {
 				row.deleted = !row.deleted;
 				this.draw();
+				this.renderOrder();
 			});
 
 			const desc = rowEl.createEl("textarea", { cls: "sbe-trait-desc sbe-autosize" });
@@ -640,16 +643,47 @@ export class TraitListEditor implements FieldEditor {
 	refresh() {
 		for (const update of this.rowHints) update();
 		this.renderReference();
+		this.renderOrder();
 	}
 
 	private swap(i: number) {
 		[this.rows[i], this.rows[i + 1]] = [this.rows[i + 1], this.rows[i]];
 		this.draw();
+		this.renderOrder();
+		// Live preview of the new order.
+		this.listEl.dispatchEvent(new Event("input", { bubbles: true }));
+	}
+
+	private plan() {
+		const { own, ancestors } = this.host.data;
+		return planTraitRows(own, this.field, this.rows, ancestors.length > 0, ancestors);
+	}
+
+	/** Explains when an order needs the inherited entries copied. */
+	private renderOrder() {
+		if (this.field in this.host.data.params) return renderHints(this.orderEl, []);
+		const plan = this.plan();
+		const parent = this.host.data.ancestors[0]?.name ?? "the parent";
+		const hints: Hint[] = [];
+		if (plan.impossible) {
+			hints.push({
+				text: `This order can't be saved: entries ${parent} adds with "${this.field}+" always come first, and can't be removed.`,
+				warn: true
+			});
+		} else if (plan.copied && this.host.data.ancestors.length) {
+			hints.push({
+				text: `For this order, the inherited entries are copied into this note and no longer follow changes in ${parent}.`
+			});
+		}
+		renderHints(this.orderEl, hints);
 	}
 
 	validate() {
 		const unnamed = this.rows.find((r) => !r.deleted && r.origin && !r.trait.name.trim());
 		if (unnamed) throw new Error(`${fieldLabel(this.field)}: every entry needs a name.`);
+		if (!(this.field in this.host.data.params) && this.plan().impossible) {
+			throw new Error(`${fieldLabel(this.field)}: this order can't be saved.`);
+		}
 	}
 
 	changes(): Record<string, unknown> {
@@ -664,7 +698,8 @@ export class TraitListEditor implements FieldEditor {
 				return { ...row, trait: { ...row.trait, desc: checkAverages(row.trait.desc).text } };
 			});
 		}
-		return applyTraitRows(own, this.field, rows, this.host.data.ancestors.length > 0);
+		const { ancestors } = this.host.data;
+		return planTraitRows(own, this.field, rows, ancestors.length > 0, ancestors).changes;
 	}
 }
 

@@ -324,3 +324,34 @@ export function matchCase(name: string, example: string | undefined): string {
 	if (example == example.toLowerCase()) return name.toLowerCase();
 	return name;
 }
+
+export const SIZES = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"];
+export const ALIGNMENTS = [
+	"Lawful Good",
+	"Neutral Good",
+	"Chaotic Good",
+	"Lawful Neutral",
+	"Neutral",
+	"Chaotic Neutral",
+	"Lawful Evil",
+	"Neutral Evil",
+	"Chaotic Evil",
+	"Unaligned",
+	"Any Alignment"
+];
+export const CREATURE_TYPES = [
+	"Aberration",
+	"Beast",
+	"Celestial",
+	"Construct",
+	"Dragon",
+	"Elemental",
+	"Fey",
+	"Fiend",
+	"Giant",
+	"Humanoid",
+	"Monstrosity",
+	"Ooze",
+	"Plant",
+	"Undead"
+];
