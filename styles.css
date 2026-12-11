@@ -258,6 +258,9 @@
 .sbe-hint.is-warning {
 	color: var(--text-warning);
 }
+.sbe-calc {
+	white-space: nowrap;
+}
 .sbe-hint-action,
 .sbe-calc {
 	margin-left: var(--size-4-2);
@@ -324,7 +327,7 @@
 }
 .sbe-skill {
 	display: grid;
-	grid-template-columns: 1fr auto auto auto auto;
+	grid-template-columns: 1fr auto 3.5em 4.5em auto;
 	align-items: center;
 	gap: var(--size-4-2);
 }

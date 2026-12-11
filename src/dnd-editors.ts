@@ -63,7 +63,8 @@ abstract class BonusListEditor extends FieldBase {
 		const update = () => {
 			const calc = value();
 			const current = parseBonus(input.value);
-			el.toggle(calc != null && current != calc);
+			// Hidden but keeping its space, so rows stay aligned.
+			el.style.visibility = calc != null && current != calc ? "" : "hidden";
 			el.setText(calc != null ? `calc ${signed(calc)}` : "");
 			el.setAttr("aria-label", "Use the calculated value");
 		};
