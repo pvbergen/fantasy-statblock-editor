@@ -50,6 +50,8 @@ export class BlockEditor {
 		readonly traitIndex: number | null
 	) {
 		this.el = document.body.createDiv("sbe-popover");
+		// Focusable, so Enter saves after clicking anywhere in the editor.
+		this.el.tabIndex = -1;
 		this.render();
 		this.position();
 		this.el.addEventListener("input", this.onEdit);
@@ -85,7 +87,7 @@ export class BlockEditor {
 		for (const field of shown) add(body, field);
 
 		const footer = this.el.createDiv("sbe-popover-footer");
-		footer.createSpan({ cls: "sbe-popover-keys", text: "Enter saves · Shift+Enter new line · Esc cancels" });
+		footer.createSpan({ cls: "sbe-popover-keys", text: "Enter saves (Ctrl+Enter in multi-line fields) · Esc cancels" });
 		const cancel = footer.createEl("button", { text: "Cancel" });
 		cancel.addEventListener("click", () => this.close());
 		const save = footer.createEl("button", { text: "Save", cls: "mod-cta" });
@@ -95,7 +97,7 @@ export class BlockEditor {
 	private focusFirst() {
 		const highlighted = this.el.querySelector<HTMLElement>(".sbe-trait.is-target textarea, .sbe-trait.is-target input");
 		const first = highlighted ?? this.el.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled])");
-		first?.focus();
+		(first ?? this.el).focus();
 		this.el.querySelector(".sbe-trait.is-target")?.scrollIntoView({ block: "nearest" });
 	}
 
@@ -158,9 +160,10 @@ export class BlockEditor {
 	}
 
 	/**
-	 * Enter saves, Esc cancels. Shift+Enter adds a line break in multi-line
-	 * fields; Enter on a button presses it. Enter only counts inside the
-	 * editor, so typing in the note isn't affected.
+	 * Esc cancels. Enter adds a line break in multi-line fields and saves
+	 * everywhere else in the editor (inputs, buttons, the editor itself);
+	 * Ctrl/Cmd+Enter saves from multi-line fields too. Enter outside the
+	 * editor (e.g. typing in the note) is left alone.
 	 */
 	private handleKey(evt: KeyboardEvent) {
 		if (evt.isComposing) return;
@@ -170,11 +173,10 @@ export class BlockEditor {
 			this.close();
 			return;
 		}
-		if (evt.key != "Enter" || evt.altKey) return;
+		if (evt.key != "Enter" || evt.altKey || evt.shiftKey) return;
 		const target = evt.target as HTMLElement;
 		if (!this.el.contains(target)) return;
-		if (target instanceof HTMLButtonElement || target.closest(".clickable-icon, summary")) return;
-		if (evt.shiftKey && target instanceof HTMLTextAreaElement) return;
+		if (target instanceof HTMLTextAreaElement && !(evt.ctrlKey || evt.metaKey)) return;
 		evt.preventDefault();
 		evt.stopPropagation();
 		this.save();

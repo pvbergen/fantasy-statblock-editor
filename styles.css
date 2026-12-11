@@ -70,6 +70,9 @@
 	box-shadow: var(--shadow-l);
 	font-size: var(--font-ui-small);
 }
+.sbe-popover:focus {
+	outline: none;
+}
 .sbe-popover-header {
 	display: flex;
 	align-items: center;

@@ -10,7 +10,7 @@ Requires a Fantasy Statblocks build with the editor API (`registerMenuItems`, `o
 
 1. Open the note in the **editing view** (Live Preview): its statblocks are editable right away (dashed outline and a toolbar). In the reading view, use the statblock's ⋮ menu → **Edit statblock**. The setting *Edit in the editing view* turns the automatic start off.
 2. Hover to see the parts you can edit, click one. An editor opens beside the statblock with the **stored fields** that part shows, not the rendered text: the type line opens `size`, `type`, `subtype` and `alignment`; the HP line opens `hit_points` (the field the note uses; the layout's own field is `hp`); the 2024 ability block opens `stats` and `saves`. Further fields a line's code reads (e.g. `legendary` for initiative) only appear when the note uses them.
-3. **Enter** saves (only the fields you changed) and closes the editor; **Shift+Enter** adds a line break in multi-line fields; **Esc** cancels. The statblock re-renders.
+3. **Enter** saves (only the fields you changed) and closes the editor, wherever the focus is in the editor; in multi-line fields Enter adds a line break and **Ctrl/Cmd+Enter** saves. **Esc** cancels. Changes show on the statblock while you type; Cancel/Esc shows the saved state again.
 4. **Add…** in the toolbar lists the parts of the layout that are hidden because their fields are empty (e.g. Bonus Actions, Legendary Actions), so you can fill them in.
 5. **Done** (or ⋮ → Stop editing) ends edit mode for that statblock.
 
