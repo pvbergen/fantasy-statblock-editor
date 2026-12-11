@@ -55,6 +55,8 @@ export interface EditorHost {
 	readonly addAverages: boolean;
 	/** Inserts text at the cursor of the last focused text field. */
 	insertText(text: string): void;
+	/** Sets the input of another field shown in this editor; false if it isn't shown. */
+	setValue(field: string, value: string): boolean;
 }
 
 export interface FieldEditor {
@@ -65,6 +67,8 @@ export interface FieldEditor {
 	validate?(): void;
 	/** Current (unsaved) value, for helpers in other fields. */
 	current?(): unknown;
+	/** Replaces the input with a text value; false if not possible. */
+	setValue?(value: string): boolean;
 	/** Updates hints after any input in the editor. */
 	refresh?(): void;
 }
@@ -405,6 +409,12 @@ export class ValueEditor extends FieldBase {
 		this.reader = () => (input.value.trim() ? parseYaml(input.value) : undefined);
 	}
 
+	setValue(value: string): boolean {
+		if (!this.textInput || this.textInput.disabled) return false;
+		setInput(this.textInput, value);
+		return true;
+	}
+
 	hints(): Hint[] {
 		const input = this.textInput;
 		if (!input) return [];
@@ -444,7 +454,15 @@ export class ValueEditor extends FieldBase {
 					return [
 						{
 							text: `For ${String(size).toLowerCase()} size and CON ${signed(rules.mods.con ?? 0)}: ${dice}`,
-							action: { label: "Use", run: () => apply(dice) }
+							action: {
+								label: "Use",
+								run: () => {
+									apply(dice);
+									// Hit points follow the hit dice.
+									const hp = hitPointsFrom(dice);
+									if (hp && !host.setValue("hp", hp)) host.setValue("hit_points", hp);
+								}
+							}
 						}
 					];
 				}

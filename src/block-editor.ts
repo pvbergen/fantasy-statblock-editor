@@ -25,6 +25,11 @@ export class BlockEditor implements EditorHost {
 		return { mods: modifiers(this.valueOf("stats")), pb: proficiencyBonus(this.valueOf("cr")) };
 	}
 
+	setValue(field: string, value: string): boolean {
+		const editor = this.fieldEditors.find((e) => e.field == field && e.setValue);
+		return editor?.setValue!(value) ?? false;
+	}
+
 	insertText(text: string) {
 		const input = this.lastText;
 		if (!input || !input.isConnected || input.disabled) {

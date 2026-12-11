@@ -33,7 +33,7 @@ On by default (settings *D&D 5e helpers* and *Add dice averages*). They suggest;
 
 - **Saves:** a checkbox per ability; checking fills in modifier + proficiency bonus (from CR). A *calc* link appears when a stored value differs from the calculation, e.g. after changing stats or CR. In the ability block, saves follow the stats you're typing.
 - **Skills:** listed with *Proficient*/*Expertise*; *Add skill…* adds one with its calculated value. Misspelled skills are flagged with a suggestion (*Atletics → Athletics*).
-- **Hit points:** hit dice for size and CON from a number of dice (18 → `18d8 + 72`), and `hp` from the hit dice in the vault's format `153 | 90 - 216` (average | range).
+- **Hit points:** hit dice for size and CON from a number of dice (18 → `18d8 + 72`), and `hp` from the hit dice (filled in together when you use the suggested hit dice) in the vault's format `153 | 90 - 216` (average | range).
 - **Senses:** `passive Perception` from the Perception skill, else Wisdom.
 - **Actions and traits:** attack bonus and save DC per ability above the list; click one to insert it at the cursor. Spells show the spell save DC and attack bonus for Int/Wis/Cha.
 - **Dice averages:** when saving edited D&D traits and text blocks, `(2d10)` → `11 (2d10)` and `2d8 + 4` → `13 (2d8 + 4)` (rounded down like the books). Wrong averages are flagged with *Fix*. Dice in `inline code` (dice rollers), without a count (`d20`) and in Daggerheart fields (`dh_*`) are left alone.
