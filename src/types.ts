@@ -44,6 +44,8 @@ export interface StatblockRenderContext {
 	containerEl: HTMLElement;
 	/** Re-renders with unsaved changes; `null` shows the saved state again. */
 	preview?: (changes: Record<string, unknown> | null) => Promise<void>;
+	/** Shows blocks without data as placeholders (`.statblock-empty`). */
+	setShowEmpty?: (show: boolean) => void;
 }
 
 export interface FantasyStatblocksApi {

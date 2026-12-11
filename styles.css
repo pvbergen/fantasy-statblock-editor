@@ -230,3 +230,108 @@
 	pointer-events: none;
 }
 
+
+/* Empty parts of the layout, shown while editing */
+.sbe-editing .statblock-empty {
+	opacity: 0.5;
+	font-style: italic;
+}
+.sbe-editing .statblock-empty:hover {
+	opacity: 0.85;
+}
+.statblock-empty-placeholder .property-name {
+	font-weight: bold;
+	font-style: normal;
+}
+
+/* Hints under fields: dice averages, calculated values, placeholders */
+.sbe-hints {
+	margin-top: var(--size-4-1);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.sbe-hint {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sbe-hint.is-warning {
+	color: var(--text-warning);
+}
+.sbe-hint-action,
+.sbe-calc {
+	margin-left: var(--size-4-2);
+	cursor: pointer;
+	font-size: var(--font-ui-smaller);
+}
+
+/* Reference values to insert (attack bonus, DC, spellcasting) */
+.sbe-reference {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1) var(--size-4-3);
+	margin: var(--size-4-1) 0 var(--size-4-2);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sbe-reference-item {
+	white-space: nowrap;
+}
+.sbe-chip {
+	padding: 0 var(--size-4-1);
+	border-radius: var(--radius-s);
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+	text-decoration: none;
+	cursor: pointer;
+}
+.sbe-chip:hover {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.sbe-stat-mod {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	min-height: 1.2em;
+}
+
+/* Saves and skills */
+.sbe-saves {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: var(--size-4-2) var(--size-4-3);
+}
+.sbe-save {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	flex-wrap: wrap;
+}
+.sbe-save label {
+	min-width: 3.6em;
+	white-space: nowrap;
+}
+.sbe-bonus {
+	width: 3.5em !important;
+	text-align: center;
+}
+.sbe-skills {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+.sbe-skill {
+	display: grid;
+	grid-template-columns: 1fr auto auto auto auto;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+.sbe-skill-hint {
+	grid-column: 1 / -1;
+	margin-top: 0;
+}
+.sbe-add-skill {
+	align-self: flex-start;
+}

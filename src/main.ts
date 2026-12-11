@@ -7,11 +7,17 @@ interface Settings {
 	readOnlyPaths: string[];
 	/** Start edit mode for statblocks in the editing view (Live Preview). */
 	editInEditingView: boolean;
+	/** Calculated saves, skills, HP, passive Perception, attack/DC references. */
+	dnd5eHelpers: boolean;
+	/** Add averages to dice in D&D texts when saving: "(2d10)" → "11 (2d10)". */
+	diceAverages: boolean;
 }
 
 const DEFAULT_SETTINGS: Settings = {
 	readOnlyPaths: ["5-Compendium/Systems/DND-CLI/"],
-	editInEditingView: true
+	editInEditingView: true,
+	dnd5eHelpers: true,
+	diceAverages: true
 };
 
 /** How long to wait for a rendered statblock to be attached to the page. */
@@ -184,6 +190,28 @@ class EditorSettingTab extends PluginSettingTab {
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.editInEditingView).onChange(async (value) => {
 					this.plugin.settings.editInEditingView = value;
+					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName("D&D 5e helpers")
+			.setDesc(
+				"Calculate saves and skills from ability scores and CR, hit points from hit dice, passive Perception, and show attack bonuses and save DCs while editing actions."
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.dnd5eHelpers).onChange(async (value) => {
+					this.plugin.settings.dnd5eHelpers = value;
+					await this.plugin.saveSettings();
+				})
+			);
+		new Setting(containerEl)
+			.setName("Add dice averages")
+			.setDesc(
+				'When saving D&D traits and texts, add averages to dice: "(2d10)" becomes "11 (2d10)", "2d8 + 4" becomes "13 (2d8 + 4)". Daggerheart fields are left alone. Wrong averages are always flagged.'
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.diceAverages).onChange(async (value) => {
+					this.plugin.settings.diceAverages = value;
 					await this.plugin.saveSettings();
 				})
 			);

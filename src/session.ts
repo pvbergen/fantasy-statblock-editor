@@ -57,6 +57,8 @@ export class EditSession {
 		this.toolbarEl = createDiv("sbe-toolbar");
 		containerEl.prepend(this.toolbarEl);
 		this.renderToolbar();
+		// Empty parts of the layout appear as placeholders to click.
+		context.setShowEmpty?.(true);
 		containerEl.addEventListener("click", this.onClick, true);
 		containerEl.addEventListener("mousedown", this.onMouseDown, true);
 		this.observer.observe(containerEl, { childList: true, subtree: true });
@@ -77,10 +79,13 @@ export class EditSession {
 		setIcon(title.createSpan("sbe-toolbar-icon"), "pencil");
 		title.createSpan({ text: `Editing ${this.name}` });
 		title.createSpan({ cls: "sbe-toolbar-path", text: this.file.path });
-		el.createDiv({ cls: "sbe-toolbar-hint", text: "Click a part of the statblock to edit it." });
+		el.createDiv({ cls: "sbe-toolbar-hint", text: "Click a part of the statblock to edit it; dimmed parts are empty." });
 		const buttons = el.createDiv("sbe-toolbar-buttons");
-		const add = buttons.createEl("button", { text: "Add…" });
-		add.addEventListener("click", (evt) => this.showAddMenu(evt));
+		if (!this.context.setShowEmpty) {
+			// Older Fantasy Statblocks: no placeholders, offer empty parts here.
+			const add = buttons.createEl("button", { text: "Add…" });
+			add.addEventListener("click", (evt) => this.showAddMenu(evt));
+		}
 		const done = buttons.createEl("button", { text: "Done", cls: "mod-cta" });
 		done.addEventListener("click", () => this.plugin.endSession(this));
 	}
@@ -201,6 +206,7 @@ export class EditSession {
 		this.observer.disconnect();
 		if (this.rerenderFrame != null) cancelAnimationFrame(this.rerenderFrame);
 		containerEl.removeClass("sbe-editing");
+		if (containerEl.isConnected) this.context.setShowEmpty?.(false);
 		this.toolbarEl.remove();
 	}
 }

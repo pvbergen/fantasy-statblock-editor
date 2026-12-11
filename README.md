@@ -11,7 +11,7 @@ Requires a Fantasy Statblocks build with the editor API (`registerMenuItems`, `o
 1. Open the note in the **editing view** (Live Preview): its statblocks are editable right away (dashed outline and a toolbar). In the reading view, use the statblock's ⋮ menu → **Edit statblock**. The setting *Edit in the editing view* turns the automatic start off.
 2. Hover to see the parts you can edit, click one. An editor opens beside the statblock with the **stored fields** that part shows, not the rendered text: the type line opens `size`, `type`, `subtype` and `alignment`; the HP line opens `hit_points` (the field the note uses; the layout's own field is `hp`); the 2024 ability block opens `stats` and `saves`. Further fields a line's code reads (e.g. `legendary` for initiative) only appear when the note uses them.
 3. **Enter** saves (only the fields you changed) and closes the editor, wherever the focus is in the editor; in multi-line fields Enter adds a line break and **Ctrl/Cmd+Enter** saves. **Esc** cancels. Changes show on the statblock while you type; Cancel/Esc shows the saved state again.
-4. **Add…** in the toolbar lists the parts of the layout that are hidden because their fields are empty (e.g. Bonus Actions, Legendary Actions), so you can fill them in.
+4. **Empty parts** of the layout (e.g. HP without hit points, Bonus Actions, Legendary Actions) appear dimmed in their place while editing, so you can click and fill them in. (With an older Fantasy Statblocks without `setShowEmpty`, the toolbar has an **Add…** menu instead.)
 5. **Done** (or ⋮ → Stop editing) ends edit mode for that statblock.
 
 ### Inherited values (`extends`)
@@ -26,6 +26,20 @@ Each field shows where its value comes from: *this note*, *from Assassin (XMM)* 
   - new entries go to `actions+` if the creature extends another one, else to `actions`;
   - own entries can be reordered within their list.
 - Notes in read-only folders (setting; default `5-Compendium/Systems/DND-CLI/`) are never edited. Make a note that extends the creature instead.
+
+### D&D 5e helpers
+
+On by default (settings *D&D 5e helpers* and *Add dice averages*). They suggest; nothing changes unless you click or save:
+
+- **Saves:** a checkbox per ability; checking fills in modifier + proficiency bonus (from CR). A *calc* link appears when a stored value differs from the calculation, e.g. after changing stats or CR. In the ability block, saves follow the stats you're typing.
+- **Skills:** listed with *Proficient*/*Expertise*; *Add skill…* adds one with its calculated value. Misspelled skills are flagged with a suggestion (*Atletics → Athletics*).
+- **Hit points:** hit dice for size and CON from a number of dice (18 → `18d8 + 72`), and `hit_points` from the hit dice in the vault's format `153 | 90 - 216` (average | range).
+- **Senses:** `passive Perception` from the Perception skill, else Wisdom.
+- **Actions and traits:** attack bonus and save DC per ability above the list; click one to insert it at the cursor. Spells show the spell save DC and attack bonus for Int/Wis/Cha.
+- **Dice averages:** when saving edited D&D traits and text blocks, `(2d10)` → `11 (2d10)` and `2d8 + 4` → `13 (2d8 + 4)` (rounded down like the books). Wrong averages are flagged with *Fix*. Dice in `inline code` (dice rollers), without a count (`d20`) and in Daggerheart fields (`dh_*`) are left alone.
+- **Template leftovers** like `XX`, `+X`, `YdZ`, `name 2` or `desc` are flagged.
+
+Existing formats are kept: saves and skills as `- CON: 7`, `- name: CON / desc: 7`, a map or text, in the note's order and casing.
 
 ### What's read-only
 
