@@ -28,6 +28,9 @@ export interface CreatureData {
 export class EditSession {
 	private toolbarEl: HTMLElement;
 	private editor: BlockEditor | null = null;
+	/** Counts editor openings; a loading one is dropped when a newer one or a close comes in. */
+	private openCount = 0;
+	private destroyed = false;
 	private readonly onClick = (evt: MouseEvent) => this.handleClick(evt);
 	/** Previews and saves re-render the statblock: restore selection and position. */
 	private readonly observer = new MutationObserver(() => {
@@ -141,10 +144,21 @@ export class EditSession {
 			return;
 		}
 		this.highlight(block.id);
-		this.editor = new BlockEditor(this, block, fields, await this.loadData(), anchorEl, traitIndex);
+		const opening = ++this.openCount;
+		const data = await this.loadData();
+		// Another click, Done or a closed note while the data loaded: don't open this one.
+		if (opening != this.openCount || this.destroyed) return;
+		try {
+			this.editor = new BlockEditor(this, block, fields, data, anchorEl, traitIndex);
+		} catch (e) {
+			console.error("Statblock editor:", e);
+			new Notice(`The editor for "${blockLabel(block, this.layouts)}" couldn't open: ${(e as Error).message}`);
+			this.highlight(null);
+		}
 	}
 
 	closeEditor() {
+		this.openCount++;
 		this.editor?.close();
 		this.editor = null;
 		this.highlight(null);
@@ -199,6 +213,7 @@ export class EditSession {
 	}
 
 	destroy() {
+		this.destroyed = true;
 		this.closeEditor();
 		const { containerEl } = this.context;
 		containerEl.removeEventListener("click", this.onClick, true);

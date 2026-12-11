@@ -64,9 +64,17 @@ export function imageFiles(app: App, folder: string): TFile[] {
 export function imageFile(app: App, value: string, sourcePath: string): TFile | null {
 	const text = value.trim().replace(/^!?\[\[(.*?)(\|.*)?\]\]$/, "$1").replace(/^\//, "");
 	if (!text || /^[a-z]+:\/\//i.test(text)) return null;
-	const direct = app.vault.getAbstractFileByPath(decodeURI(text));
-	if (direct instanceof TFile) return direct;
-	return app.metadataCache.getFirstLinkpathDest(decodeURI(text), sourcePath);
+	// "%20" in links; a plain "%" in a file name ("Orc 100%.png") stays as it is.
+	const candidates = [...new Set([text, safeDecode(text)])];
+	for (const path of candidates) {
+		const direct = app.vault.getAbstractFileByPath(path);
+		if (direct instanceof TFile) return direct;
+	}
+	for (const path of candidates) {
+		const linked = app.metadataCache.getFirstLinkpathDest(path, sourcePath);
+		if (linked) return linked;
+	}
+	return null;
 }
 
 /** Preview URL for an `image` value: vault files and web images. */
@@ -149,4 +157,12 @@ export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
 function listLabel(property: string): string {
 	const words = property.replace(/_/g, " ").replace(/s$/, "");
 	return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function safeDecode(text: string): string {
+	try {
+		return decodeURI(text);
+	} catch {
+		return text;
+	}
 }

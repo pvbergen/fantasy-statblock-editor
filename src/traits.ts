@@ -108,6 +108,11 @@ function sameTrait(a: Trait | null, b: Trait): boolean {
 	return a != null && JSON.stringify(a) == JSON.stringify(b);
 }
 
+/** Entries a parent adds with `P+`: Fantasy Statblocks always shows them; a child can't change or remove them. */
+export function isFixed(row: TraitRow): boolean {
+	return row.origin != null && !row.origin.own && row.origin.key == "+";
+}
+
 /** Can rows i and i+1 swap places? Any two rows can; see planTraitRows. */
 export function canSwap(rows: TraitRow[], i: number): boolean {
 	return i >= 0 && i + 1 < rows.length;
@@ -142,7 +147,10 @@ export function planTraitRows(
 ): TraitPlan {
 	const changes = incrementalChanges(own, property, rows, hasParent);
 	if (hasParent && !ancestors.length) return { changes, copied: false, impossible: false };
-	const wanted = rows.filter((r) => !r.deleted && r.trait.name.trim()).map((r) => r.trait.name.trim());
+	// Fixed entries stay as they are, whatever was typed into them.
+	const wanted = rows
+		.filter((r) => isFixed(r) || (!r.deleted && r.trait.name.trim()))
+		.map((r) => (isFixed(r) ? r.original!.name : r.trait.name.trim()));
 	const shownOrder = (c: Record<string, unknown>) => {
 		const next: Creature = { ...own };
 		for (const [key, value] of Object.entries(c)) {
@@ -253,6 +261,8 @@ function incrementalChanges(
 			continue;
 		}
 		if (origin.own && origin.key != "~") continue;
+		// Added by a parent with `P+`: always shown, `P~`/`P-` can't reach it.
+		if (isFixed(row)) continue;
 		const changed = !sameTrait(original, trait);
 		if (origin.own) {
 			// A `~` entry modifies an inherited trait.

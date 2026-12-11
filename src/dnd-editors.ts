@@ -12,6 +12,7 @@ import {
 	parseBonus,
 	readBonuses,
 	signed,
+	skillLike,
 	skillName,
 	writeBonuses,
 	type Ability,
@@ -168,7 +169,7 @@ export class SkillsEditor extends BonusListEditor {
 		this.addEl.addEventListener("change", () => {
 			const skill = this.addEl.value;
 			if (!skill) return;
-			this.addRow(matchCase(skill, this.example), null, 1000 + this.rows.length, true);
+			this.addRow(skillLike(skill, this.example), null, 1000 + this.rows.length, true);
 			this.sortRows();
 			this.fillAddOptions();
 			this.refresh();
@@ -252,7 +253,7 @@ export class SkillsEditor extends BonusListEditor {
 						? {
 								label: "Rename",
 								run: () => {
-									row.key = matchCase(suggestion, this.example ?? row.key);
+									row.key = skillLike(suggestion, this.example ?? row.key);
 									renderName();
 									update();
 									this.sortRows();

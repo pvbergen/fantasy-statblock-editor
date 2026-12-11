@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+	abilityKey,
 	checkAverages,
 	detectFormat,
 	diceAverage,
@@ -12,6 +13,7 @@ import {
 	placeholdersIn,
 	proficiencyBonus,
 	readBonuses,
+	skillLike,
 	skillName,
 	writeBonuses
 } from "../src/dnd5e";
@@ -79,7 +81,7 @@ test("adds missing averages, flags and fixes wrong ones", () => {
 		"_Hit:_ 13 (2d8 + 4) Bludgeoning damage plus 5 (1d10) Acid damage, or 8 (2d6+1) on a miss. Plus 6 (d10)."
 	);
 	assert.deepEqual(check.added, ["5 (1d10)", "8 (2d6+1)"]);
-	assert.deepEqual(check.wrong, [{ found: "6 (d10)", expected: "5 (d10)" }]);
+	assert.deepEqual(check.wrong.map(({ found, expected }) => ({ found, expected })), [{ found: "6 (d10)", expected: "5 (d10)" }]);
 	assert.ok(check.fixed.endsWith("Plus 5 (d10)."));
 });
 
@@ -115,4 +117,45 @@ test("legendary from Legendary Actions or a Legendary Resistance trait", () => {
 	assert.equal(legendaryReason([{ name: "Tail" }], []), "Legendary Actions");
 	assert.equal(legendaryReason([], [{ name: "Legendary Resistance (3/Day)" }]), "Legendary Resistance (3/Day)");
 	assert.equal(legendaryReason([], [{ name: "Pack Tactics" }]), null);
+});
+
+test("dice inside parentheses with words: no partial average", () => {
+	const check = checkAverages("Hit: (plus 2d8 + 4) fire");
+	assert.equal(check.text, "Hit: (plus 2d8 + 4) fire");
+	assert.deepEqual(check.added, []);
+	// A complete bare expression still gets one.
+	assert.equal(checkAverages("takes 2d8 + 4 fire").text, "takes 13 (2d8 + 4) fire");
+});
+
+test("numbers after DC, level or recharge aren't averages; Fix only fixes its own entry", () => {
+	const check = checkAverages("DC 15 (1d6) or 6 (d10) and 9 (2d6)");
+	assert.deepEqual(check.wrong.map((w) => w.found), ["6 (d10)", "9 (2d6)"]);
+	assert.equal(check.wrong[0].fixed, "DC 15 (1d6) or 5 (d10) and 9 (2d6)");
+	assert.equal(check.wrong[1].fixed, "DC 15 (1d6) or 6 (d10) and 7 (2d6)");
+	assert.equal(checkAverages("a level 5 (1d4) spell").text, "a level 5 (1d4) spell");
+});
+
+test("skills and saves written as links", () => {
+	assert.equal(skillName("[Perception](5-Compendium/Systems/DND-CLI/skills.md#Perception)"), "Perception");
+	assert.equal(skillName("[[skills#Stealth|Stealth]]"), "Stealth");
+	assert.equal(abilityKey("[Dex](rules.md#dex)"), "dex");
+});
+
+test("text saves/skills keep notes and parts without a bonus", () => {
+	const text = "Perception +5 (+10 with smell, sight), Stealth +4, plus one of choice";
+	const entries = readBonuses(text);
+	assert.deepEqual(entries, [
+		{ key: "Perception", value: "+5 (+10 with smell, sight)" },
+		{ key: "Stealth", value: 4 },
+		{ key: "plus one of choice", value: null }
+	]);
+	assert.equal(writeBonuses(entries, "text"), text);
+	entries[1].value = 6;
+	assert.equal(writeBonuses(entries, "text"), "Perception +5 (+10 with smell, sight), Stealth +6, plus one of choice");
+});
+
+test("new skills follow the note's link format", () => {
+	const example = "[Perception](5-Compendium/Systems/DND-CLI/skills.md#Perception)";
+	assert.equal(skillLike("Sleight of Hand", example), "[Sleight of Hand](5-Compendium/Systems/DND-CLI/skills.md#Sleight%20of%20Hand)");
+	assert.equal(skillLike("Stealth", "perception"), "stealth");
 });

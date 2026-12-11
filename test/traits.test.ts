@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyTraitRows, canSwap, planTraitRows, relatedLists, resolveTraits, rowsFor, traitCatalog, type TraitRow } from "../src/traits";
+import { applyTraitRows, canSwap, isFixed, planTraitRows, relatedLists, resolveTraits, rowsFor, traitCatalog, type TraitRow } from "../src/traits";
 import type { Creature } from "../src/types";
 
 const parent: Creature = {
@@ -196,4 +196,15 @@ test("action lists search each other, traits only traits", () => {
 		catalog.map((c) => `${c.trait.name}/${c.property}`),
 		["Rally/bonus_actions", "Bite/actions", "Parry/reactions"]
 	);
+});
+
+test("entries a parent adds with P+ are fixed: edits to them write nothing", () => {
+	const golem: Creature = { name: "Golem", "actions+": [{ name: "Spike", desc: "p" }] };
+	const child: Creature = { name: "Child", extends: "Golem" };
+	const rows = rowsFor(resolveTraits([child, golem], "actions"));
+	assert.equal(isFixed(rows[0]), true);
+	rows[0].trait.desc = "q";
+	assert.deepEqual(applyTraitRows(child, "actions", rows, true, [golem]), {});
+	rows[0].deleted = true;
+	assert.deepEqual(applyTraitRows(child, "actions", rows, true, [golem]), {});
 });

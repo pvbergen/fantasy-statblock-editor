@@ -112,7 +112,13 @@ export class BlockEditor implements EditorHost {
 		this.el = document.body.createDiv("sbe-popover");
 		// Focusable, so Enter saves after clicking anywhere in the editor.
 		this.el.tabIndex = -1;
-		this.render();
+		try {
+			this.render();
+		} catch (e) {
+			// Don't leave a half-built popover behind.
+			this.el.remove();
+			throw e;
+		}
 		this.position();
 		this.el.addEventListener("input", this.onEdit);
 		// Buttons (add, delete, move, "use …'s") change values too.

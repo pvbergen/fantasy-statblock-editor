@@ -71,15 +71,25 @@ export function signed(n: number): string {
 	return n >= 0 ? `+${n}` : `${n}`;
 }
 
+/** Link text of "[Perception](…skills.md#Perception)" or "[[skills#Perception|Perception]]". */
+export function linkText(name: string): string {
+	const text = name.trim();
+	const md = text.match(/^\[([^\]]+)\]\([^)]*\)$/);
+	if (md) return md[1];
+	const wiki = text.match(/^\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]$/);
+	if (wiki) return wiki[2] ?? wiki[1].split("#").pop()!;
+	return text;
+}
+
 /** "STR", "str", "Strength" → "str". */
 export function abilityKey(name: string): Ability | null {
-	const key = name.trim().slice(0, 3).toLowerCase();
+	const key = linkText(name).slice(0, 3).toLowerCase();
 	return (ABILITY_KEYS as readonly string[]).includes(key) ? (key as Ability) : null;
 }
 
 /** Canonical skill name, ignoring case and spacing. */
 export function skillName(name: string): string | null {
-	const norm = name.toLowerCase().replace(/\s+/g, " ").trim();
+	const norm = linkText(name).toLowerCase().replace(/\s+/g, " ").trim();
 	return SKILLS.find(([skill]) => skill.toLowerCase() == norm)?.[0] ?? null;
 }
 
@@ -118,11 +128,18 @@ export function detectFormat(value: unknown): BonusFormat | null {
 
 export function readBonuses(value: unknown): BonusEntry[] {
 	if (typeof value == "string") {
-		return value
-			.split(",")
-			.map((part) => part.trim().match(/^(.+?)\s*([+\-−]?\s*\d+)$/))
-			.filter((m): m is RegExpMatchArray => m != null)
-			.map((m) => ({ key: m[1].trim(), value: parseBonus(m[2]) }));
+		// Nothing is dropped: "Perception +5 (+10 with smell)" keeps its note in
+		// the value, parts without a bonus keep their text as the key.
+		return splitOutside(value)
+			.map((part) => part.trim())
+			.filter(Boolean)
+			.map((part) => {
+				const plain = part.match(/^(.+?)\s*([+\-−]?\s*\d+)$/);
+				if (plain) return { key: plain[1].trim(), value: parseBonus(plain[2]) };
+				const noted = part.match(/^(.+?)\s+([+\-−]\s*\d+\b.*)$/s);
+				if (noted) return { key: noted[1].trim(), value: noted[2].trim() };
+				return { key: part, value: null };
+			});
 	}
 	if (Array.isArray(value)) {
 		return value
@@ -148,7 +165,11 @@ export function writeBonuses(entries: BonusEntry[], format: BonusFormat): unknow
 		case "map":
 			return Object.fromEntries(entries.map(({ key, value }) => [key, value]));
 		case "text":
-			return entries.map(({ key, value }) => `${key} ${typeof value == "number" ? signed(value) : value}`).join(", ");
+			return entries
+				.map(({ key, value }) =>
+					value == null || value === "" ? key : `${key} ${typeof value == "number" ? signed(value) : value}`
+				)
+				.join(", ");
 		default:
 			return entries.map(({ key, value }) => ({ [key]: value }));
 	}
@@ -229,15 +250,20 @@ export function hitPointsFrom(hitDice: unknown): string | null {
 }
 
 /** Dice expressions in text, e.g. "2d8 + 4" or "(1d10)", with what precedes them. */
-const DICE_IN_TEXT = /(?:(\d+)\s*)?\((\s*\d*d\d+(?:\s*[+\-−]\s*(?:\d*d\d+|\d+))*\s*)\)|(?<![\w(])(\d+d\d+(?:\s*[+\-−]\s*(?:\d*d\d+|\d+))*)(?![\w)])/gi;
+// Bare dice must be complete: no shorter match inside "2d8 + 4)" (lookahead
+// for a further term), and not inside parentheses with other words.
+const DICE_IN_TEXT = /(?:(\b[A-Za-z]+\s+)?(\d+)\s*)?\((\s*\d*d\d+(?:\s*[+\-−]\s*(?:\d*d\d+|\d+))*\s*)\)|(?<![\w(])(\d+d\d+(?:\s*[+\-−]\s*(?:\d*d\d+|\d+))*)(?!\s*[+\-−]\s*\d)(?![\w)])/gi;
+
+/** Words before a number that make it something else than an average: "DC 15 (1d6)". */
+const NOT_AN_AVERAGE = /^(dc|ac|cr|level|lvl|recharge|range|page|p|tier|spell)\s+$/i;
 
 export interface AverageCheck {
 	/** Text with missing averages added. */
 	text: string;
 	/** Expressions that got an average, e.g. "11 (2d10)". */
 	added: string[];
-	/** Averages that don't match their dice. */
-	wrong: { found: string; expected: string }[];
+	/** Averages that don't match their dice, each with the text where only it is fixed. */
+	wrong: { found: string; expected: string; fixed: string }[];
 	/** Text with missing averages added and wrong ones corrected. */
 	fixed: string;
 }
@@ -249,31 +275,40 @@ export interface AverageCheck {
  */
 export function checkAverages(text: string): AverageCheck {
 	const added: string[] = [];
-	const wrong: { found: string; expected: string }[] = [];
-	const replace = (fixWrong: boolean) =>
-		text.replace(/(`[^`]*`)|([^`]+)/g, (_, code, plain) => {
+	const wrong: { found: string; expected: string; fixed: string }[] = [];
+	/** fix: which wrong averages to correct (-1: none, Infinity: all, n: the n-th). */
+	const replace = (fix: number) => {
+		let wrongIndex = 0;
+		return text.replace(/(`[^`]*`)|([^`]+)/g, (_, code, plain) => {
 			if (code) return code;
-			return (plain as string).replace(DICE_IN_TEXT, (match, before, inParens, bare) => {
+			return (plain as string).replace(DICE_IN_TEXT, (match, word, before, inParens, bare) => {
 				const expr = (inParens ?? bare).trim();
 				const avg = diceAverage(expr);
 				if (avg == null) return match;
+				const collect = fix == -1;
 				if (inParens != null) {
+					// "DC 15 (1d6)": the number belongs to the word, not to the dice.
+					if (word && NOT_AN_AVERAGE.test(word)) return match;
+					const lead = word ?? "";
 					if (before == null) {
-						if (!fixWrong) added.push(`${avg} (${expr})`);
+						if (collect) added.push(`${avg} (${expr})`);
 						return `${avg} (${inParens})`;
 					}
 					if (Number(before) != avg) {
-						if (!fixWrong) wrong.push({ found: `${before} (${expr})`, expected: `${avg} (${expr})` });
-						return fixWrong ? `${avg} (${inParens})` : match;
+						const index = wrongIndex++;
+						if (collect) wrong.push({ found: `${before} (${expr})`, expected: `${avg} (${expr})`, fixed: "" });
+						return fix == Infinity || fix == index ? `${lead}${avg} (${inParens})` : match;
 					}
 					return match;
 				}
-				if (!fixWrong) added.push(`${avg} (${expr})`);
+				if (collect) added.push(`${avg} (${expr})`);
 				return `${avg} (${bare})`;
 			});
 		});
-	const result = replace(false);
-	return { text: result, added, wrong, fixed: replace(true) };
+	};
+	const result = replace(-1);
+	wrong.forEach((w, i) => (w.fixed = replace(i)));
+	return { text: result, added, wrong, fixed: replace(Infinity) };
 }
 
 /* ---------------------------------------------------------- placeholders */
@@ -315,6 +350,16 @@ function editDistance(a: string, b: string): number {
 		}
 	}
 	return row[b.length];
+}
+
+/**
+ * A new skill written like the note's others: as a link if they are links
+ * ("[Stealth](…/skills.md#Stealth)"), else in their casing.
+ */
+export function skillLike(skill: string, example: string | undefined): string {
+	const link = example?.trim().match(/^\[[^\]]+\]\(([^)#]*)#[^)]*\)$/);
+	if (link) return `[${skill}](${link[1]}#${skill.replace(/ /g, "%20")})`;
+	return matchCase(skill, example == null ? undefined : linkText(example));
 }
 
 /** Writes a name in the casing of an example: "STR"/"Str"/"str", "Perception"/"perception". */
@@ -364,4 +409,22 @@ export function legendaryReason(actions: { name: string }[], traits: { name: str
 	if (actions.length) return "Legendary Actions";
 	const resistance = traits.find((t) => /^legendary resistance/i.test(String(t.name ?? "").trim()));
 	return resistance ? String(resistance.name) : null;
+}
+
+/** Splits at commas outside parentheses and brackets. */
+function splitOutside(text: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let start = 0;
+	for (let i = 0; i < text.length; i++) {
+		const c = text[i];
+		if (c == "(" || c == "[") depth++;
+		else if ((c == ")" || c == "]") && depth > 0) depth--;
+		else if (c == "," && depth == 0) {
+			parts.push(text.slice(start, i));
+			start = i + 1;
+		}
+	}
+	parts.push(text.slice(start));
+	return parts;
 }

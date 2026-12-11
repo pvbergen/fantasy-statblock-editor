@@ -15,7 +15,7 @@ import {
 } from "./dnd5e";
 import { fieldLabel, hasValue } from "./fields";
 import type { CreatureData } from "./session";
-import { canSwap, planTraitRows, resolveTraits, rowsFor, type Trait, type TraitRow } from "./traits";
+import { canSwap, isFixed, planTraitRows, resolveTraits, rowsFor, type Trait, type TraitRow } from "./traits";
 import { linkSpellEntries, type SpellIndex } from "./spells";
 import type { Creature, LayoutBlock } from "./types";
 import {
@@ -106,11 +106,11 @@ export function textHints(text: string, field: string, host: EditorHost, apply: 
 				action: { label: "Add", run: () => apply(check.text) }
 			});
 		}
-		for (const { found, expected } of check.wrong) {
+		for (const { found, expected, fixed } of check.wrong) {
 			hints.push({
 				text: `${found}: the average is ${expected}`,
 				warn: true,
-				action: { label: "Fix", run: () => apply(check.fixed) }
+				action: { label: "Fix", run: () => apply(fixed) }
 			});
 		}
 	}
@@ -675,13 +675,19 @@ export class TraitListEditor implements FieldEditor {
 				if (!enabled) b.addClass("is-disabled");
 				else b.addEventListener("click", onClick);
 			};
-			button("arrow-up", "Move up", () => this.swap(i - 1), canSwap(this.rows, i - 1));
-			button("arrow-down", "Move down", () => this.swap(i), canSwap(this.rows, i));
-			button(row.deleted ? "undo-2" : "trash-2", row.deleted ? "Keep" : "Delete", () => {
-				row.deleted = !row.deleted;
-				this.draw();
-				this.renderOrder();
-			});
+			const fixed = isFixed(row);
+			button("arrow-up", "Move up", () => this.swap(i - 1), !fixed && canSwap(this.rows, i - 1));
+			button("arrow-down", "Move down", () => this.swap(i), !fixed && canSwap(this.rows, i));
+			button(
+				row.deleted ? "undo-2" : "trash-2",
+				row.deleted ? "Keep" : "Delete",
+				() => {
+					row.deleted = !row.deleted;
+					this.draw();
+					this.renderOrder();
+				},
+				!fixed
+			);
 
 			const desc = rowEl.createEl("textarea", { cls: "sbe-trait-desc sbe-autosize" });
 			desc.value = String(row.trait.desc ?? "");
@@ -698,9 +704,16 @@ export class TraitListEditor implements FieldEditor {
 			};
 			this.rowHints.push(update);
 			update();
-			if (row.deleted) {
+			if (row.deleted || fixed) {
 				name.disabled = true;
 				desc.disabled = true;
+			}
+			if (fixed) {
+				rowEl.addClass("is-fixed");
+				rowEl.createDiv({
+					cls: "sbe-field-note",
+					text: `${row.origin!.creature} adds this with "${this.field}+", so it's always shown and can't be changed or removed here. Change it in ${row.origin!.creature}, or add your own version.`
+				});
 			}
 		});
 		const buttons = list.createDiv("sbe-add-buttons");
