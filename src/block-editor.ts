@@ -6,7 +6,7 @@ import { CheckboxEditor, TraitListEditor, ValueEditor, type EditorHost, type Fie
 import { blockLabel, fieldLabel, hasValue, shownFields, type BlockFields } from "./fields";
 import type { CreatureData, EditSession } from "./session";
 import type { SpellIndex } from "./spells";
-import { resolveTraits, traitCatalog, type Trait } from "./traits";
+import { relatedLists, resolveTraits, traitCatalog, type Trait } from "./traits";
 import type { LayoutBlock } from "./types";
 import { ImagePicker, TraitPicker, imageFiles, imageUrl, spellIndex } from "./vault";
 
@@ -60,9 +60,9 @@ export class BlockEditor implements EditorHost {
 
 	chooseTrait(field: string, onPick: (trait: Trait) => void): boolean {
 		const creatures = this.session.plugin.api?.getBestiaryCreatures?.() ?? [];
-		const items = traitCatalog(creatures, field, String(this.data.own.name ?? ""));
+		const items = traitCatalog(creatures, relatedLists(field), String(this.data.own.name ?? ""));
 		if (!items.length) return false;
-		const label = fieldLabel(field).toLowerCase();
+		const label = relatedLists(field).length > 1 ? "all kinds of actions" : fieldLabel(field).toLowerCase();
 		new TraitPicker(this.session.plugin.app, items, label, (item) => onPick(item.trait)).open();
 		return true;
 	}

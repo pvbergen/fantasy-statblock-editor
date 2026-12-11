@@ -318,6 +318,23 @@ export interface CatalogTrait {
 	trait: Trait;
 	/** Name of the creature it comes from. */
 	creature: string;
+	/** The list it comes from, e.g. "bonus_actions". */
+	property: string;
+}
+
+/** Lists that can borrow entries from each other: all kinds of actions. */
+export const ACTION_LISTS = [
+	"actions",
+	"bonus_actions",
+	"reactions",
+	"legendary_actions",
+	"mythic_actions",
+	"lair_actions"
+];
+
+/** Lists to search when adding to `property`: all action lists for an action list, else just itself. */
+export function relatedLists(property: string): string[] {
+	return ACTION_LISTS.includes(property) ? [property, ...ACTION_LISTS.filter((p) => p != property)] : [property];
 }
 
 /**
@@ -325,21 +342,28 @@ export interface CatalogTrait {
  * including `P+`/`P~` entries. Identical entries are listed once; the
  * creature being edited is left out.
  */
-export function traitCatalog(creatures: Creature[], property: string, exclude?: string): CatalogTrait[] {
+export function traitCatalog(creatures: Creature[], property: string | string[], exclude?: string): CatalogTrait[] {
+	const properties = Array.isArray(property) ? property : [property];
 	const seen = new Set<string>();
 	const catalog: CatalogTrait[] = [];
 	for (const creature of creatures) {
 		const name = String(creature.name ?? "");
 		if (!name || name == exclude) continue;
-		for (const key of ["", "+", "~"]) {
-			for (const { trait } of traitsOf(creature, `${property}${key}`)) {
-				if (!String(trait.name ?? "").trim()) continue;
-				const id = `${trait.name}\u0000${trait.desc ?? ""}`;
-				if (seen.has(id)) continue;
-				seen.add(id);
-				catalog.push({ trait: { ...trait }, creature: name });
+		for (const list of properties) {
+			for (const key of ["", "+", "~"]) {
+				for (const { trait } of traitsOf(creature, `${list}${key}`)) {
+					if (!String(trait.name ?? "").trim()) continue;
+					const id = `${trait.name}\u0000${trait.desc ?? ""}`;
+					if (seen.has(id)) continue;
+					seen.add(id);
+					catalog.push({ trait: { ...trait }, creature: name, property: list });
+				}
 			}
 		}
 	}
-	return catalog.sort((a, b) => a.trait.name.localeCompare(b.trait.name) || a.creature.localeCompare(b.creature));
+	// The list being edited first, then by name.
+	const rank = (c: CatalogTrait) => properties.indexOf(c.property);
+	return catalog.sort(
+		(a, b) => rank(a) - rank(b) || a.trait.name.localeCompare(b.trait.name) || a.creature.localeCompare(b.creature)
+	);
 }

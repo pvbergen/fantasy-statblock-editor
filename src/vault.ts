@@ -88,7 +88,7 @@ export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
 		private readonly onPick: (item: CatalogTrait) => void
 	) {
 		super(app);
-		this.setPlaceholder(`Search ${label} of other creatures by name or creature`);
+		this.setPlaceholder(`Search ${label} of other creatures by name, creature or list`);
 		this.limit = 50;
 	}
 
@@ -97,7 +97,7 @@ export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
 	}
 
 	getItemText(item: CatalogTrait): string {
-		return `${item.trait.name} ${item.creature}`;
+		return `${item.trait.name} ${item.creature} ${listLabel(item.property)}`;
 	}
 
 	renderSuggestion(match: { item: CatalogTrait }, el: HTMLElement) {
@@ -105,7 +105,7 @@ export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
 		el.addClass("sbe-trait-suggestion");
 		const head = el.createDiv();
 		head.createSpan({ cls: "sbe-trait-suggestion-name", text: trait.name });
-		head.createSpan({ cls: "sbe-trait-suggestion-creature", text: ` · ${creature}` });
+		head.createSpan({ cls: "sbe-trait-suggestion-creature", text: ` · ${creature} · ${listLabel(match.item.property)}` });
 		const desc = String(trait.desc ?? "").replace(/\s+/g, " ");
 		if (desc) el.createDiv({ cls: "sbe-trait-suggestion-desc", text: desc.length > 160 ? `${desc.slice(0, 160)}…` : desc });
 	}
@@ -113,4 +113,10 @@ export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
 	onChooseItem(item: CatalogTrait) {
 		this.onPick(item);
 	}
+}
+
+/** "bonus_actions" → "Bonus action". */
+function listLabel(property: string): string {
+	const words = property.replace(/_/g, " ").replace(/s$/, "");
+	return words.charAt(0).toUpperCase() + words.slice(1);
 }

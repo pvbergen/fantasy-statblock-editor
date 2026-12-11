@@ -49,7 +49,7 @@ Existing formats are kept: saves and skills as `- CON: 7`, `- name: CON / desc: 
 
 ### Copying traits and actions from other creatures
 
-*Add from another creature…* below a list (traits, actions, bonus actions, legendary actions …) searches the same list of every creature in the bestiary, including the imported books, by entry or creature name. The chosen entry is added as a new one; adapt its text (e.g. "the dragon") afterwards.
+*Add from another creature…* below a list searches every creature in the bestiary, including the imported books, by entry, creature or list name. Traits search traits; actions, bonus actions, reactions, legendary, mythic and lair actions search each other (the list being edited first), so e.g. an action can become a legendary action. The chosen entry is added as a new one; adapt its text (e.g. "the dragon") afterwards.
 
 ### Reordering traits and actions
 
