@@ -219,8 +219,13 @@ export function hitPointsFrom(hitDice: unknown): string | null {
 	const expr = String(hitDice ?? "").replace(/[()]/g, "").trim();
 	const avg = diceAverage(expr);
 	const range = diceRange(expr);
-	if (avg == null || !range) return null;
-	return `${avg} | ${range[0]} - ${range[1]}`;
+	const terms = parseDice(expr);
+	if (avg == null || !range || !terms) return null;
+	// At least 1 HP per die, e.g. with a negative CON: 4d4 - 8 → minimum 4.
+	const dice = terms.reduce((n, t) => n + (t.sides && t.sign > 0 ? t.count : 0), 0);
+	const min = Math.max(range[0], dice);
+	const max = Math.max(range[1], min);
+	return `${Math.max(avg, min)} | ${min} - ${max}`;
 }
 
 /** Dice expressions in text, e.g. "2d8 + 4" or "(1d10)", with what precedes them. */

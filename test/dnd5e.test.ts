@@ -60,6 +60,10 @@ test("hit points in the vault's format and hit dice from size and CON", () => {
 	assert.equal(hitPointsFrom("18d8 + 36"), "117 | 54 - 180");
 	assert.equal(hitPointsFrom("(12d8 + 32)"), "86 | 44 - 128");
 	assert.equal(hitPointsFrom("lots"), null);
+	// At least 1 HP per die.
+	assert.equal(hitPointsFrom("4d4 - 8"), "4 | 4 - 8");
+	assert.equal(hitPointsFrom("2d6 - 4"), "3 | 2 - 8");
+	assert.equal(hitPointsFrom("1d4 - 3"), "1 | 1 - 1");
 	assert.equal(hitDiceFor(18, "Medium", 14), "18d8 + 36");
 	assert.equal(hitDiceFor(4, "small", 8), "4d6 - 4");
 	assert.equal(hitDiceFor(4, "huge", 10), "4d12");
