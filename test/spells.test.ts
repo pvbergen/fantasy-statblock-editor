@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSpellIndex, linkSpellEntries, linkSpellList } from "../src/spells";
+import { buildSpellIndex, linkSpellEntries, linkSpellList, plainLevel } from "../src/spells";
 
 const dir = "5-Compendium/Systems/DND-CLI/spells";
 const index = buildSpellIndex([
@@ -36,5 +36,15 @@ test("links spell entries; intro text and skipped entries stay", () => {
 		`At will: [Fire Bolt](${dir}/fire-bolt-xphb.md)`,
 		{ "1/day each": `[Frostbite](${dir}/frostbite-xge.md), [Mage Armor](${dir}/mage-armor-xphb.md)` },
 		{ "2/day": "Mage Armor" }
+	]);
+});
+
+test("spell levels lose their emphasis (the layout adds it)", () => {
+	assert.equal(plainLevel("_At will_"), "At will");
+	assert.equal(plainLevel("*1/day each*"), "1/day each");
+	assert.equal(plainLevel("**2/day**"), "2/day");
+	assert.equal(plainLevel("3rd level (3 slots)"), "3rd level (3 slots)");
+	assert.deepEqual(linkSpellEntries([{ "_At will_": "Fire Bolt" }], index).value, [
+		{ "At will": `[Fire Bolt](${dir}/fire-bolt-xphb.md)` }
 	]);
 });

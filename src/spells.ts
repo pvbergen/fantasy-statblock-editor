@@ -115,9 +115,15 @@ export function linkSpellEntries(value: unknown, index: SpellIndex, skip: (i: nu
 		}
 		if (entry != null && typeof entry == "object" && !Array.isArray(entry)) {
 			const [key, list] = Object.entries(entry)[0] ?? [];
-			if (key != null && typeof list == "string") return { [key]: link(list) };
+			if (key != null && typeof list == "string") return { [plainLevel(key)]: link(list) };
 		}
 		return entry;
 	});
 	return { value: result, linked, unknown };
+}
+
+/** The layout sets spell levels in italics: "_At will_" → "At will". */
+export function plainLevel(level: string): string {
+	const m = level.trim().match(/^([_*]{1,2})(.+)\1$/s);
+	return m ? m[2].trim() : level.trim();
 }
