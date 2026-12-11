@@ -313,3 +313,33 @@ function clean(trait: Trait): Trait {
 	if (copy.desc == null || copy.desc === "") delete copy.desc;
 	return copy;
 }
+
+export interface CatalogTrait {
+	trait: Trait;
+	/** Name of the creature it comes from. */
+	creature: string;
+}
+
+/**
+ * All entries of one list (e.g. every creature's `actions`) to copy from,
+ * including `P+`/`P~` entries. Identical entries are listed once; the
+ * creature being edited is left out.
+ */
+export function traitCatalog(creatures: Creature[], property: string, exclude?: string): CatalogTrait[] {
+	const seen = new Set<string>();
+	const catalog: CatalogTrait[] = [];
+	for (const creature of creatures) {
+		const name = String(creature.name ?? "");
+		if (!name || name == exclude) continue;
+		for (const key of ["", "+", "~"]) {
+			for (const { trait } of traitsOf(creature, `${property}${key}`)) {
+				if (!String(trait.name ?? "").trim()) continue;
+				const id = `${trait.name}\u0000${trait.desc ?? ""}`;
+				if (seen.has(id)) continue;
+				seen.add(id);
+				catalog.push({ trait: { ...trait }, creature: name });
+			}
+		}
+	}
+	return catalog.sort((a, b) => a.trait.name.localeCompare(b.trait.name) || a.creature.localeCompare(b.creature));
+}

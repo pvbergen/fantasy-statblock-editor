@@ -1,5 +1,5 @@
 /** Inputs for one field in the block editor: values and trait lists. */
-import { parseYaml, setIcon, stringifyYaml } from "obsidian";
+import { Notice, parseYaml, setIcon, stringifyYaml } from "obsidian";
 import {
 	ABILITY_KEYS,
 	ABILITY_NAMES,
@@ -15,7 +15,7 @@ import {
 } from "./dnd5e";
 import { fieldLabel, hasValue } from "./fields";
 import type { CreatureData } from "./session";
-import { canSwap, planTraitRows, resolveTraits, rowsFor, type TraitRow } from "./traits";
+import { canSwap, planTraitRows, resolveTraits, rowsFor, type Trait, type TraitRow } from "./traits";
 import { linkSpellEntries, type SpellIndex } from "./spells";
 import type { Creature, LayoutBlock } from "./types";
 import {
@@ -64,6 +64,8 @@ export interface EditorHost {
 	chooseImage(onPick: (value: string) => void): void;
 	/** Preview URL of an image value, or null. */
 	imageUrl(value: string): string | null;
+	/** Opens a search over this list's entries in other creatures; false if there's no bestiary. */
+	chooseTrait(field: string, onPick: (trait: Trait) => void): boolean;
 }
 
 export interface FieldEditor {
@@ -701,12 +703,29 @@ export class TraitListEditor implements FieldEditor {
 				desc.disabled = true;
 			}
 		});
-		const add = list.createEl("button", { text: "Add", cls: "sbe-add" });
+		const buttons = list.createDiv("sbe-add-buttons");
+		const add = buttons.createEl("button", { text: "Add", cls: "sbe-add" });
 		add.addEventListener("click", () => {
 			this.rows.push({ origin: null, original: null, trait: { name: "", desc: "" }, deleted: false });
 			this.draw(this.rows.length - 1);
 			list.querySelector<HTMLInputElement>(".sbe-trait.is-target .sbe-trait-name")?.focus();
 		});
+		if (!(this.field in this.host.data.params)) {
+			const copy = buttons.createEl("button", { text: "Add from another creature…", cls: "sbe-add" });
+			copy.addEventListener("click", (evt) => {
+				evt.preventDefault();
+				const opened = this.host.chooseTrait(this.field, (trait) => {
+					this.rows.push({ origin: null, original: null, trait: { ...trait }, deleted: false });
+					this.draw(this.rows.length - 1);
+					this.renderOrder();
+					const target = list.querySelector<HTMLTextAreaElement>(".sbe-trait.is-target .sbe-trait-desc");
+					target?.focus();
+					target?.scrollIntoView({ block: "nearest" });
+					this.listEl.dispatchEvent(new Event("input", { bubbles: true }));
+				});
+				if (!opened) new Notice("No other creatures found in the bestiary.");
+			});
+		}
 	}
 
 	refresh() {

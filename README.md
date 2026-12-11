@@ -47,6 +47,10 @@ On by default (settings *D&D 5e helpers* and *Add dice averages*). They suggest;
 
 Existing formats are kept: saves and skills as `- CON: 7`, `- name: CON / desc: 7`, a map or text, in the note's order and casing.
 
+### Copying traits and actions from other creatures
+
+*Add from another creature…* below a list (traits, actions, bonus actions, legendary actions …) searches the same list of every creature in the bestiary, including the imported books, by entry or creature name. The chosen entry is added as a new one; adapt its text (e.g. "the dragon") afterwards.
+
 ### Reordering traits and actions
 
 Use the arrows to move entries. Moving the note's own entries just reorders them. If an order needs inherited entries to move (e.g. a new action before the parent's), the editor says so and copies the list into the note: the parent's entries are removed with `actions-` and added again with `actions+` in the new order, so later changes to the parent no longer reach them. Entries the parent adds with `actions+` always come first; such orders can't be saved.

@@ -1,6 +1,7 @@
 /** Vault lookups for the editor: spell notes and images. */
 import { FuzzySuggestModal, normalizePath, TFile, type App } from "obsidian";
 import { buildSpellIndex, type SpellIndex, type SpellNote } from "./spells";
+import type { CatalogTrait } from "./traits";
 
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp"]);
 
@@ -75,5 +76,41 @@ export class ImagePicker extends FuzzySuggestModal<TFile> {
 
 	onChooseItem(file: TFile) {
 		this.onPick(file);
+	}
+}
+
+/** Picks an entry (trait, action, …) of another creature to copy. */
+export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
+	constructor(
+		app: App,
+		private readonly items: CatalogTrait[],
+		label: string,
+		private readonly onPick: (item: CatalogTrait) => void
+	) {
+		super(app);
+		this.setPlaceholder(`Search ${label} of other creatures by name or creature`);
+		this.limit = 50;
+	}
+
+	getItems(): CatalogTrait[] {
+		return this.items;
+	}
+
+	getItemText(item: CatalogTrait): string {
+		return `${item.trait.name} ${item.creature}`;
+	}
+
+	renderSuggestion(match: { item: CatalogTrait }, el: HTMLElement) {
+		const { trait, creature } = match.item;
+		el.addClass("sbe-trait-suggestion");
+		const head = el.createDiv();
+		head.createSpan({ cls: "sbe-trait-suggestion-name", text: trait.name });
+		head.createSpan({ cls: "sbe-trait-suggestion-creature", text: ` · ${creature}` });
+		const desc = String(trait.desc ?? "").replace(/\s+/g, " ");
+		if (desc) el.createDiv({ cls: "sbe-trait-suggestion-desc", text: desc.length > 160 ? `${desc.slice(0, 160)}…` : desc });
+	}
+
+	onChooseItem(item: CatalogTrait) {
+		this.onPick(item);
 	}
 }

@@ -57,6 +57,8 @@ export interface FantasyStatblocksApi {
 	getLayouts?(kind?: "monster" | "item"): Layout[];
 	getCreaturePath?(name: string): string | null;
 	getExtensions?(creature: Creature): Creature[];
+	/** All creatures in the bestiary (notes and imported books). */
+	getBestiaryCreatures?(): Creature[];
 }
 
 declare global {

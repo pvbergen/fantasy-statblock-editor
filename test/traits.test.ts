@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyTraitRows, canSwap, planTraitRows, resolveTraits, rowsFor, type TraitRow } from "../src/traits";
+import { applyTraitRows, canSwap, planTraitRows, resolveTraits, rowsFor, traitCatalog, type TraitRow } from "../src/traits";
 import type { Creature } from "../src/types";
 
 const parent: Creature = {
@@ -168,4 +168,18 @@ test("deleting the last own trait deletes the key", () => {
 	const rows = rowsFor(resolveTraits([plain], "traits"));
 	rows[0].deleted = true;
 	assert.deepEqual(applyTraitRows(plain, "traits", rows, false), { traits: undefined });
+});
+
+test("trait catalog: one list from all creatures, duplicates once, own creature left out", () => {
+	const creatures: Creature[] = [
+		{ name: "Wolf", traits: [{ name: "Pack Tactics", desc: "Advantage." }] },
+		{ name: "Jackal", traits: [{ name: "Pack Tactics", desc: "Advantage." }, ["Keen Smell", "Smell."]] },
+		{ name: "Child", "traits+": [{ name: "Aura", desc: "x" }], actions: [{ name: "Bite" }] },
+		{ name: "Me", traits: [{ name: "Mine", desc: "m" }] }
+	];
+	const catalog = traitCatalog(creatures, "traits", "Me");
+	assert.deepEqual(
+		catalog.map((c) => `${c.trait.name} (${c.creature})`),
+		["Aura (Child)", "Keen Smell (Jackal)", "Pack Tactics (Wolf)"]
+	);
 });

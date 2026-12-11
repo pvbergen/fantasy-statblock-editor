@@ -3,12 +3,12 @@ import { Notice, setIcon } from "obsidian";
 import { ChoiceEditor, SavesEditor, SkillsEditor, TypeEditor } from "./dnd-editors";
 import { legendaryReason, modifiers, proficiencyBonus } from "./dnd5e";
 import { CheckboxEditor, TraitListEditor, ValueEditor, type EditorHost, type FieldEditor, type Rules } from "./field-editors";
-import { blockLabel, hasValue, shownFields, type BlockFields } from "./fields";
+import { blockLabel, fieldLabel, hasValue, shownFields, type BlockFields } from "./fields";
 import type { CreatureData, EditSession } from "./session";
 import type { SpellIndex } from "./spells";
-import { resolveTraits } from "./traits";
+import { resolveTraits, traitCatalog, type Trait } from "./traits";
 import type { LayoutBlock } from "./types";
-import { ImagePicker, imageFiles, imageUrl, spellIndex } from "./vault";
+import { ImagePicker, TraitPicker, imageFiles, imageUrl, spellIndex } from "./vault";
 
 export class BlockEditor implements EditorHost {
 	readonly el: HTMLElement;
@@ -56,6 +56,15 @@ export class BlockEditor implements EditorHost {
 
 	imageUrl(value: string): string | null {
 		return imageUrl(this.session.plugin.app, value, this.session.file.path);
+	}
+
+	chooseTrait(field: string, onPick: (trait: Trait) => void): boolean {
+		const creatures = this.session.plugin.api?.getBestiaryCreatures?.() ?? [];
+		const items = traitCatalog(creatures, field, String(this.data.own.name ?? ""));
+		if (!items.length) return false;
+		const label = fieldLabel(field).toLowerCase();
+		new TraitPicker(this.session.plugin.app, items, label, (item) => onPick(item.trait)).open();
+		return true;
 	}
 
 	/** Why the creature is legendary (calculated, not a field), or null. */
@@ -262,6 +271,8 @@ export class BlockEditor implements EditorHost {
 	 */
 	private handleKey(evt: KeyboardEvent) {
 		if (evt.isComposing) return;
+		// Keys in a dialog opened from the editor (image or trait search) belong to it.
+		if (document.querySelector(".modal-container")) return;
 		if (evt.key == "Escape") {
 			evt.preventDefault();
 			evt.stopPropagation();
