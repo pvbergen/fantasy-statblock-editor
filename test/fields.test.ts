@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockLabel, editableFields, fieldsInCode, fieldsOfBlock, findBlock, hiddenBlocks, splitByUse } from "../src/fields";
+import { blockLabel, editableFields, fieldsInCode, fieldsOfBlock, findBlock, hiddenBlocks, shownFields } from "../src/fields";
 import type { Layout } from "../src/types";
 
 const layout: Layout = {
@@ -82,15 +82,24 @@ test("editable fields: own properties first, others' fields and computed ones le
 		]
 	};
 	const fields = (id: string) => editableFields(findBlock(l.blocks, id, [l])!, l, [l]);
-	assert.deepEqual(fields("init"), { primary: ["initiative"], secondary: ["legendary"] });
-	assert.deepEqual(fields("abilities"), { primary: ["stats", "saves"], secondary: [] });
-	assert.deepEqual(fields("hp"), { primary: ["hp"], secondary: ["hit_points"] });
+	assert.deepEqual(fields("init").secondary, ["legendary"]);
+	assert.deepEqual(fields("init").primary, ["initiative"]);
+	assert.deepEqual(fields("abilities").primary, ["stats", "saves"]);
+	assert.deepEqual(fields("abilities").secondary, []);
+	assert.deepEqual(fields("hp").primary, ["hp"]);
+	assert.deepEqual(fields("hp").codeOrder, ["hit_points", "hp"]);
 });
 
-test("fields the creature uses come first", () => {
-	const hp = { primary: ["hp"], secondary: ["hit_points", "hit_dice"] };
-	assert.deepEqual(splitByUse(hp, (f) => f == "hit_points"), { main: ["hit_points"], more: ["hp", "hit_dice"] });
-	assert.deepEqual(splitByUse(hp, () => false), { main: ["hp"], more: ["hit_points", "hit_dice"] });
+test("aliases read first replace the layout's field; other extra fields only when used", () => {
+	const hp = { primary: ["hp"], secondary: ["hit_points", "hit_dice"], codeOrder: ["hit_points", "hp", "hit_dice"] };
+	assert.deepEqual(shownFields(hp, (f) => f == "hit_points"), ["hit_points"]);
+	assert.deepEqual(shownFields(hp, () => false), ["hp"]);
+	assert.deepEqual(shownFields(hp, (f) => f == "hp" || f == "hit_points"), ["hp", "hit_points"]);
+	const init = { primary: ["initiative"], secondary: ["legendary"], codeOrder: ["initiative", "stats", "legendary"] };
+	assert.deepEqual(shownFields(init, () => false), ["initiative"]);
+	assert.deepEqual(shownFields(init, (f) => f == "legendary"), ["initiative", "legendary"]);
+	const js = { primary: ["stats", "saves"], secondary: [], codeOrder: ["stats", "saves"] };
+	assert.deepEqual(shownFields(js, () => false), ["stats", "saves"]);
 });
 
 test("labels are tidy", () => {

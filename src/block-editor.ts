@@ -1,6 +1,6 @@
 /** The editor that opens next to a clicked block. */
 import { Notice, parseYaml, setIcon, stringifyYaml } from "obsidian";
-import { blockLabel, fieldLabel, hasValue, splitByUse, type BlockFields } from "./fields";
+import { blockLabel, fieldLabel, hasValue, shownFields, type BlockFields } from "./fields";
 import type { CreatureData, EditSession } from "./session";
 import { applyTraitRows, canSwap, resolveTraits, rowsFor, type TraitRow } from "./traits";
 import type { Creature, LayoutBlock } from "./types";
@@ -67,20 +67,11 @@ export class BlockEditor {
 				field == traitField ? new TraitListEditor(parent, this, field) : new ValueEditor(parent, this, field)
 			);
 		const { data } = this;
-		const { main, more } = splitByUse(
+		const shown = shownFields(
 			this.fields,
 			(f) => f in data.own || hasValue(data.inherited[f]) || f in data.params
 		);
-		for (const field of main) add(body, field);
-		if (more.length) {
-			// Fields the line's code also reads, e.g. `hp` when the note uses `hit_points`.
-			const details = body.createEl("details", { cls: "sbe-secondary" });
-			details.createEl("summary", {
-				text: `Also used for this line: ${more.map(fieldLabel).join(", ")}`
-			});
-			const inner = details.createDiv("sbe-secondary-fields");
-			for (const field of more) add(inner, field);
-		}
+		for (const field of shown) add(body, field);
 
 		const footer = this.el.createDiv("sbe-popover-footer");
 		footer.createSpan({ cls: "sbe-popover-keys", text: "Ctrl+Enter saves · Esc cancels" });

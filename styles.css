@@ -227,15 +227,3 @@
 	pointer-events: none;
 }
 
-/* Fields the clicked line's code also reads */
-.sbe-secondary summary {
-	cursor: pointer;
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
-}
-.sbe-secondary-fields {
-	display: flex;
-	flex-direction: column;
-	gap: var(--size-4-4);
-	margin-top: var(--size-4-3);
-}

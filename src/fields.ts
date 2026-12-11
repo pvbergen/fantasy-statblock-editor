@@ -113,6 +113,8 @@ export interface BlockFields {
 	primary: string[];
 	/** Further fields its code reads that no other block edits. */
 	secondary: string[];
+	/** Fields in the order the block's code first reads them. */
+	codeOrder: string[];
 }
 
 /**
@@ -140,20 +142,33 @@ export function editableFields(block: LayoutBlock, layout: Layout, layouts: Layo
 		for (const field of fields) elsewhere.add(field);
 	}
 	const secondary = all.filter((f) => !primary.includes(f) && !elsewhere.has(f));
-	return { primary, secondary };
+	const codeOrder = [
+		...new Set([block.callback, block.code, block.diceCallback].flatMap((code) => fieldsInCode(code)))
+	];
+	return { primary, secondary, codeOrder };
 }
 
 /**
- * Main fields: those the creature uses (`used`: a key in its note, even
- * empty, an inherited value or a code block parameter), e.g. `hit_points`
- * instead of the layout's `hp`. The block's own fields are the fallback if
- * it uses none. The rest is shown collapsed.
+ * Fields the editor shows for a block:
+ * - its own fields, unless the creature uses a field the code reads first
+ *   instead (an alias with the own field as fallback, e.g. `hit_points`
+ *   before the layout's `hp`);
+ * - other fields the code reads only if the creature uses them (e.g.
+ *   `legendary` for initiative).
+ * `used`: a key in the note (even empty), an inherited value or a code
+ * block parameter.
  */
-export function splitByUse(fields: BlockFields, used: (field: string) => boolean): { main: string[]; more: string[] } {
-	const all = [...fields.primary, ...fields.secondary];
-	let main = all.filter(used);
-	if (!main.length) main = fields.primary.length ? fields.primary : fields.secondary;
-	return { main, more: all.filter((f) => !main.includes(f)) };
+export function shownFields(fields: BlockFields, used: (field: string) => boolean): string[] {
+	const position = (f: string) => {
+		const i = fields.codeOrder.indexOf(f);
+		return i < 0 ? Infinity : i;
+	};
+	const extra = fields.secondary.filter(used);
+	const own = fields.primary.filter(
+		(p) => used(p) || !extra.some((s) => position(s) < position(p))
+	);
+	const shown = [...own, ...extra];
+	return shown.length ? shown : fields.secondary;
 }
 
 /** Readable name of a field: `damage_immunities` → "Damage immunities". */
