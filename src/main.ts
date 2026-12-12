@@ -1,7 +1,7 @@
 import { Notice, Plugin, PluginSettingTab, Setting, TFile, normalizePath, type App } from "obsidian";
 import { EditSession, type DataSources } from "./session";
 import { SYSTEMS } from "./systems";
-import type { FantasyStatblocksApi, StatblockRenderContext } from "./types";
+import { API_VERSION, supportsApi, type FantasyStatblocksApi, type StatblockRenderContext } from "./types";
 
 interface Settings {
 	/** Notes under these folders are never edited (e.g. imported books). */
@@ -75,7 +75,7 @@ export default class StatblockEditorPlugin extends Plugin {
 		this.connectTimer = null;
 		const old = this.connectedApi;
 		const started = Date.now();
-		const ready = () => this.api?.registerMenuItems && this.api.onRender && this.api != old;
+		const ready = () => supportsApi(this.api) && this.api != old;
 		if (ready() || (this.api && this.api == old)) {
 			this.connect(warn);
 			return;
@@ -98,10 +98,12 @@ export default class StatblockEditorPlugin extends Plugin {
 		for (const fn of this.disconnect) fn();
 		this.disconnect = [];
 		this.connectedApi = null;
-		if (!api?.registerMenuItems || !api.onRender) {
+		const version = (api as FantasyStatblocksApi | null | undefined)?.pluginApiVersion;
+		if (!supportsApi(api)) {
 			if (warn) {
 				new Notice(
-					"Fantasy Statblock Editor needs a Fantasy Statblocks version with the editor API (registerMenuItems, onRender)."
+					`Fantasy Statblock Editor needs Fantasy Statblocks with the plugin API, version ${API_VERSION}` +
+						(version ? ` (this one has version ${version}).` : ".")
 				);
 			}
 			return;

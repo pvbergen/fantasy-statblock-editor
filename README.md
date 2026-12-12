@@ -4,7 +4,7 @@ Edit [Fantasy Statblocks](https://github.com/javalent/fantasy-statblocks) visual
 
 Desktop only. Monsters only for now (D&D and Daggerheart layouts); items are easier to manage in the frontmatter.
 
-Requires a Fantasy Statblocks build with the editor API (`registerMenuItems`, `onRender`, `getLayouts`, `getCreaturePath`, `getExtensions` and the `data-statblock-*` attributes), see [pvbergen/fantasy-statblocks](https://github.com/pvbergen/fantasy-statblocks) branch `feature/itemary`.
+Requires Fantasy Statblocks with the plugin API, version 1 (`pluginApiVersion`). Until it's part of a Fantasy Statblocks release, install the `develop` branch of [pvbergen/fantasy-statblocks](https://github.com/pvbergen/fantasy-statblocks/tree/develop). Without it the plugin shows a notice and stays inactive.
 
 ## Usage
 
@@ -37,7 +37,7 @@ Statblocks can be written into the code block itself, completely (`name:`, `exte
 - `name` can be changed if the code block sets it (it doesn't rename a creature that notes refer to).
 - If the code block was changed in the meantime, saving stops and asks to open the editor again.
 
-Needs Fantasy Statblocks with `getSection` (fork, `feature/editor-api`); without it, code block fields stay read-only.
+Without `getSection` in the render context, code block fields stay read-only.
 
 ### Layout settings (`editor` in the layout JSON)
 
