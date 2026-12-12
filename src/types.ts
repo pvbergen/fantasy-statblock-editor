@@ -45,8 +45,13 @@ export interface StatblockRenderContext {
 	sourcePath: string;
 	params: Record<string, unknown>;
 	containerEl: HTMLElement;
-	/** Re-renders with unsaved changes; `null` shows the saved state again. */
-	preview?: (changes: Record<string, unknown> | null) => Promise<void>;
+	/**
+	 * Re-renders with unsaved changes; `null` shows the saved state again.
+	 * `changes` are the creature's (note), `paramChanges` the code block's.
+	 */
+	preview?: (changes: Record<string, unknown> | null, paramChanges?: Record<string, unknown> | null) => Promise<void>;
+	/** Lines of the code block in the note at `sourcePath` (from Fantasy Statblocks). */
+	getSection?: () => { lineStart: number; lineEnd: number } | null;
 	/** Shows blocks without data as placeholders (`.statblock-empty`). */
 	setShowEmpty?: (show: boolean) => void;
 }
@@ -62,6 +67,11 @@ export interface FantasyStatblocksApi {
 	getExtensions?(creature: Creature): Creature[];
 	/** All creatures in the bestiary (notes and imported books). */
 	getBestiaryCreatures?(): Creature[];
+	getCreatureFromBestiary?(name: string): Creature | null;
+	/** Replaces links with placeholders so YAML can parse them. */
+	transformLinks?(source: string): string;
+	/** Turns placeholders back into links. */
+	stringifyLinks?(source: string): string;
 }
 
 declare global {

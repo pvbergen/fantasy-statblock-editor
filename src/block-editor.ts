@@ -97,7 +97,7 @@ export class BlockEditor implements EditorHost {
 	}
 
 	imageUrl(value: string): string | null {
-		return imageUrl(this.session.plugin.app, value, this.session.file.path);
+		return imageUrl(this.session.plugin.app, value, this.session.path);
 	}
 
 	chooseTrait(field: string, onPick: (trait: Trait) => void): boolean {
@@ -350,9 +350,16 @@ export class BlockEditor implements EditorHost {
 		this.shownChanges = key;
 		const preview = this.session.context.preview;
 		if (!preview) return;
-		const empty = !changes || !Object.keys(changes).length;
+		let split = { note: {} as Record<string, unknown>, block: {} as Record<string, unknown> };
+		try {
+			if (changes) split = this.session.split(changes, this.data);
+		} catch {
+			return;
+		}
+		const orNull = (c: Record<string, unknown>) => (Object.keys(c).length ? c : null);
+		const [note, block] = [orNull(split.note), orNull(split.block)];
 		this.previewQueue = this.previewQueue
-			.then(() => preview(empty ? null : changes))
+			.then(() => (note || block ? preview(note, block) : preview(null, null)))
 			.catch((e) => console.error("Fantasy Statblock Editor: preview failed", e));
 	}
 
@@ -373,7 +380,7 @@ export class BlockEditor implements EditorHost {
 			// Show the saved values right away; the statblock re-renders from
 			// the note once Fantasy Statblocks has read it.
 			this.showChanges(changes);
-			await this.session.write(changes);
+			await this.session.write(changes, this.data);
 			this.close(true);
 		} catch (e) {
 			console.error("Fantasy Statblock Editor: saving failed", e);

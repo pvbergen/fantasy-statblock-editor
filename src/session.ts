@@ -2,7 +2,8 @@
  * Edit mode of one rendered statblock: outlines blocks on hover, opens an
  * editor for the clicked block and writes changes to the creature's note.
  */
-import { Menu, Notice, TFile, getFrontMatterInfo, parseYaml, setIcon } from "obsidian";
+import { Menu, Notice, TFile, getFrontMatterInfo, parseYaml, setIcon, stringifyYaml } from "obsidian";
+import { blockBody, locateBlock, mapStrings, patchBody, replaceBody } from "./codeblock";
 import type StatblockEditorPlugin from "./main";
 import { blockConfig, FieldSettings, layoutConfig } from "./config";
 import { blockLabel, editableFields, fieldLabel, findBlock, hasValue, hiddenBlocks } from "./fields";
@@ -14,16 +15,30 @@ import { applyChanges } from "./values";
 const SELECTOR_PARAMS = new Set(["creature", "monster", "layout", "statblock", "note"]);
 
 export interface CreatureData {
-	/** The creature's own frontmatter, freshly read from its note. */
+	/**
+	 * What this statblock defines itself, and the editor can change: the
+	 * creature's frontmatter (if its note is editable) with the code block's
+	 * fields on top (if the code block is editable), freshly read.
+	 */
 	own: Creature;
 	/** Ancestors from `extends`, nearest first. */
 	ancestors: Creature[];
-	/** Merged ancestors (what the creature would inherit). */
+	/** Merged ancestors (what the creature would inherit), and the note's values under code block fields. */
 	inherited: Creature;
 	/** Own and inherited merged, plus code block parameters. */
 	resolved: Creature;
-	/** Fields set in the code block; these can't be edited here. */
+	/** Fields set in a code block the editor can't change (read-only). */
 	params: Record<string, unknown>;
+	/** Fields of the editable code block; null if the code block isn't edited. */
+	block: Record<string, unknown> | null;
+}
+
+/** Where the data being edited lives. */
+export interface DataSources {
+	/** The creature's note (frontmatter); null if it has none or it's read-only. */
+	note: TFile | null;
+	/** The note with the statblock's code block; null if the code block can't be edited. */
+	block: TFile | null;
 }
 
 export class EditSession {
@@ -54,7 +69,7 @@ export class EditSession {
 	constructor(
 		readonly plugin: StatblockEditorPlugin,
 		readonly context: StatblockRenderContext,
-		readonly file: TFile
+		readonly sources: DataSources
 	) {
 		const { containerEl } = context;
 		containerEl.addClass("sbe-editing");
@@ -82,7 +97,12 @@ export class EditSession {
 		const title = el.createDiv("sbe-toolbar-title");
 		setIcon(title.createSpan("sbe-toolbar-icon"), "pencil");
 		title.createSpan({ text: `Editing ${this.name}` });
-		title.createSpan({ cls: "sbe-toolbar-path", text: this.file.path });
+		const where = [
+			this.sources.note?.path,
+			this.sources.block && this.sources.block != this.sources.note ? `code block in ${this.sources.block.path}` : null,
+			this.sources.block && this.sources.block == this.sources.note ? "code block" : null
+		].filter(Boolean);
+		title.createSpan({ cls: "sbe-toolbar-path", text: where.join(" + ") });
 		el.createDiv({ cls: "sbe-toolbar-hint", text: "Click a part of the statblock to edit it; dimmed parts are empty." });
 		const buttons = el.createDiv("sbe-toolbar-buttons");
 		if (!this.context.setShowEmpty) {
@@ -107,26 +127,112 @@ export class EditSession {
 		return blockLabel(block, this.layouts, (field) => this.fieldLabel(field, block));
 	}
 
-	/** Reads the creature fresh from its note (the bestiary may lag behind). */
-	async loadData(): Promise<CreatureData> {
-		const content = await this.plugin.app.vault.read(this.file);
-		const info = getFrontMatterInfo(content);
-		const own = ((info.exists ? parseYaml(info.frontmatter) : null) ?? {}) as Creature;
-		const chain = this.plugin.api?.getExtensions?.(own) ?? [own];
-		const ancestors = chain.slice(1);
-		const inherited = Object.assign({}, ...[...ancestors].reverse()) as Creature;
-		const params = Object.fromEntries(
-			Object.entries(this.context.params ?? {}).filter(([k]) => !SELECTOR_PARAMS.has(k))
-		);
-		const resolved = Object.assign({}, inherited, own, params) as Creature;
-		return { own, ancestors, inherited, resolved, params };
+	/** The note links and images are relative to. */
+	get path(): string {
+		return (this.sources.block ?? this.sources.note)?.path ?? this.context.sourcePath;
 	}
 
-	/** Writes changed keys to the note; `undefined` deletes a key. */
-	async write(changes: Record<string, unknown>) {
-		if (!Object.keys(changes).length) return;
-		await this.plugin.app.fileManager.processFrontMatter(this.file, (frontmatter) => {
-			applyChanges(frontmatter, changes, this.plugin.settings.lastKeys);
+	/** The code block's data as last read, to notice changes made meanwhile. */
+	private loadedBlock: string | null = null;
+
+	/** Reads the code block's fields (all keys, including `creature`/`layout`). */
+	private async readBlock(): Promise<Record<string, unknown> | null> {
+		const file = this.sources.block;
+		const section = this.context.getSection?.();
+		if (!file || !section) return null;
+		const lines = (await this.plugin.app.vault.read(file)).split(/\r?\n/);
+		const at = locateBlock(lines, section);
+		return at ? this.parseBlock(blockBody(lines, at)) : null;
+	}
+
+	private parseBlock(body: string[]): Record<string, unknown> {
+		const api = this.plugin.api;
+		// Unquoted links ([x](y), [[x]]) aren't valid YAML; Fantasy Statblocks swaps them like this.
+		const text = api?.transformLinks ? api.transformLinks(body.join("\n")) : body.join("\n");
+		const data = (parseYaml(text) ?? {}) as Record<string, unknown>;
+		return api?.stringifyLinks ? (mapStrings(data, (s) => api.stringifyLinks!(s)) as Record<string, unknown>) : data;
+	}
+
+	/** Reads the creature fresh from its note and code block (the bestiary may lag behind). */
+	async loadData(): Promise<CreatureData> {
+		const api = this.plugin.api;
+		const { note } = this.sources;
+		let base: Creature = {};
+		if (note) {
+			const info = getFrontMatterInfo(await this.plugin.app.vault.read(note));
+			base = ((info.exists ? parseYaml(info.frontmatter) : null) ?? {}) as Creature;
+		} else {
+			// Not editable (e.g. a book creature): it's what the code block builds on.
+			const ref = this.context.params.creature ?? this.context.params.monster;
+			if (ref) base = { ...(api?.getCreatureFromBestiary?.(String(ref)) ?? {}) };
+		}
+		const rawBlock = await this.readBlock();
+		this.loadedBlock = rawBlock ? JSON.stringify(rawBlock) : null;
+		const fromBlock = (source: Record<string, unknown>) =>
+			Object.fromEntries(Object.entries(source).filter(([k]) => !SELECTOR_PARAMS.has(k)));
+		const block = rawBlock ? fromBlock(rawBlock) : null;
+		const params = block ? {} : fromBlock(this.context.params ?? {});
+		// Like Fantasy Statblocks: the code block's fields lie on top of the creature.
+		const top = { ...base, ...(block ?? {}), ...params } as Creature;
+		const chain = api?.getExtensions?.(top) ?? [top];
+		const ancestors = [...(note || !Object.keys(base).length ? [] : [base]), ...chain.slice(1)];
+		const own = { ...(note ? base : {}), ...(block ?? {}) } as Creature;
+		const below = note && block ? Object.fromEntries(Object.keys(block).filter((k) => k in base).map((k) => [k, base[k]])) : {};
+		const inherited = Object.assign({}, ...[...ancestors].reverse(), below) as Creature;
+		const resolved = Object.assign({}, inherited, own, params) as Creature;
+		return { own, ancestors, inherited, resolved, params, block };
+	}
+
+	/** Where a key is written: the code block if it's set there, else the note (or the code block without one). */
+	target(key: string, data: CreatureData): "note" | "block" | null {
+		const base = key.replace(/[+\-~]$/, "");
+		if (data.block && (key in data.block || base in data.block)) return "block";
+		if (this.sources.note) return "note";
+		return data.block ? "block" : null;
+	}
+
+	/** Splits changes into the note's and the code block's. */
+	split(changes: Record<string, unknown>, data: CreatureData) {
+		const note: Record<string, unknown> = {};
+		const block: Record<string, unknown> = {};
+		for (const [key, value] of Object.entries(changes)) {
+			const target = this.target(key, data);
+			if (target == "note") note[key] = value;
+			else if (target == "block") block[key] = value;
+			else throw new Error(`"${key}" can't be saved: neither the note nor the code block is editable.`);
+		}
+		return { note, block };
+	}
+
+	/** Writes changed keys (`undefined` deletes a key) where they belong. */
+	async write(changes: Record<string, unknown>, data: CreatureData) {
+		const { note, block } = this.split(changes, data);
+		const { lastKeys } = this.plugin.settings;
+		// The code block first: the frontmatter is found again by Obsidian, the block by its lines.
+		if (Object.keys(block).length) await this.writeBlock(block);
+		if (Object.keys(note).length && this.sources.note) {
+			await this.plugin.app.fileManager.processFrontMatter(this.sources.note, (frontmatter) => {
+				applyChanges(frontmatter, note, lastKeys);
+			});
+		}
+	}
+
+	private async writeBlock(changes: Record<string, unknown>) {
+		const file = this.sources.block;
+		const section = this.context.getSection?.();
+		if (!file || !section) throw new Error("The code block can't be found any more; open the editor again.");
+		await this.plugin.app.vault.process(file, (text) => {
+			const eol = text.includes("\r\n") ? "\r\n" : "\n";
+			const lines = text.split(/\r?\n/);
+			const at = locateBlock(lines, section);
+			if (!at) throw new Error("The code block can't be found any more; open the editor again.");
+			const body = blockBody(lines, at);
+			if (JSON.stringify(this.parseBlock(body)) != this.loadedBlock) {
+				throw new Error("The code block was changed meanwhile; open the editor again.");
+			}
+			const stringify = (key: string, value: unknown) => stringifyYaml({ [key]: value });
+			const patched = patchBody(body, changes, stringify, this.plugin.settings.lastKeys);
+			return replaceBody(lines, at, patched).join(eol);
 		});
 	}
 

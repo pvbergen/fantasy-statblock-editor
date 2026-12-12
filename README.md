@@ -25,7 +25,19 @@ Each field shows where its value comes from: *this note*, *from Assassin (XMM)* 
   - renaming an inherited entry removes the old one (`actions-`) and adds the new one (`actions+`);
   - new entries go to `actions+` if the creature extends another one, else to `actions`;
   - own entries can be reordered within their list.
-- Notes in read-only folders (setting; default `5-Compendium/Systems/DND-CLI/`) are never edited. Make a note that extends the creature instead.
+- Notes in read-only folders (setting; default `5-Compendium/Systems/DND-CLI/`) are never edited. Make a note that extends the creature instead, or add fields in a code block (below).
+
+### Data in the code block
+
+Statblocks can be written into the code block itself, completely (`name:`, `extends:`, `traits+:` …) or on top of a creature (`creature: Goblin` plus `name:` or `hp:`). The editor edits both:
+
+- A field set in the code block is changed there (marked *code block*); *use …'s* removes it from the code block.
+- Other fields go to the creature's note. Without an editable note (a creature only in the code block, or a book creature), they go into the code block.
+- Only changed keys are rewritten; the rest of the code block keeps its formatting, also inside callouts. Layout options like `columns` stay.
+- `name` can be changed if the code block sets it (it doesn't rename a creature that notes refer to).
+- If the code block was changed in the meantime, saving stops and asks to open the editor again.
+
+Needs Fantasy Statblocks with `getSection` (fork, `feature/editor-api`); without it, code block fields stay read-only.
 
 ### Layout settings (`editor` in the layout JSON)
 
@@ -95,9 +107,9 @@ Use the arrows to move entries. Moving the note's own entries just reorders them
 
 ### What's read-only
 
-- `name`: code blocks refer to the creature by name.
-- Fields set in the code block itself (other than `creature`/`layout`).
-- Creatures that aren't defined in a note (SRD, settings, code-block-only statblocks).
+- `name` of a creature in a note: code blocks refer to the creature by name.
+- Code block fields, if Fantasy Statblocks can't say where the code block is.
+- Creatures defined only in the plugin settings or the SRD, unless a code block adds fields to them.
 
 ### Where new keys go
 

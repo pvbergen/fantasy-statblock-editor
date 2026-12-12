@@ -162,7 +162,7 @@ export function fieldHeader(
 	if (field in data.params) {
 		origin.setText("code block");
 	} else if (hasValue(own) || own === "") {
-		origin.setText("this note");
+		origin.setText(data.block && field in data.block ? "code block" : "this note");
 		if (from) {
 			let reset = false;
 			const link = origin.createEl("a", { text: `use ${from}'s`, cls: "sbe-reset" });
@@ -209,7 +209,7 @@ export abstract class FieldBase implements FieldEditor {
 		this.readonly =
 			field in data.params
 				? "Set in the code block; change it there."
-				: field == "name"
+				: field == "name" && !(data.block && "name" in data.block)
 					? "Code blocks refer to the creature by its name; rename it in the frontmatter."
 					: null;
 		this.config = host.config(field);

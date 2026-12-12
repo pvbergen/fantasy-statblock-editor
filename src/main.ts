@@ -1,5 +1,5 @@
 import { Notice, Plugin, PluginSettingTab, Setting, TFile, normalizePath, type App } from "obsidian";
-import { EditSession } from "./session";
+import { EditSession, type DataSources } from "./session";
 import { SYSTEMS } from "./systems";
 import type { FantasyStatblocksApi, StatblockRenderContext } from "./types";
 
@@ -145,22 +145,42 @@ export default class StatblockEditorPlugin extends Plugin {
 		const notice = (text: string) => {
 			if (!automatic) new Notice(text);
 		};
-		const name = String(context.params.creature ?? context.params.monster ?? context.name);
-		const path = this.api?.getCreaturePath?.(name);
-		if (!path) {
-			notice(`"${name}" isn't defined in a note (it's in the code block or the plugin settings), so it can't be edited here.`);
+		const sources = this.sourcesOf(context);
+		if (typeof sources == "string") {
+			notice(sources);
 			return;
 		}
-		if (this.isReadOnly(path)) {
-			notice(`"${name}" comes from ${path}, which is read-only. Make a note that extends it instead.`);
-			return;
+		this.sessions.add(new EditSession(this, context, sources));
+	}
+
+	/**
+	 * Where a statblock's data can be edited: the creature's note and/or the
+	 * code block. A message if neither is editable.
+	 */
+	private sourcesOf(context: StatblockRenderContext): DataSources | string {
+		const params = context.params ?? {};
+		const ref = params.creature ?? params.monster;
+		// Data in the code block: more than which creature and layout to show.
+		const SELECTORS = ["creature", "monster", "layout", "statblock", "note"];
+		const hasData = Object.keys(params).some((k) => !SELECTORS.includes(k));
+		// Without creature/monster, an empty code block shows its note's frontmatter.
+		const name = String(ref ?? (hasData ? "" : context.name));
+		const path = name ? this.api?.getCreaturePath?.(name) : null;
+		const fileAt = (p: string | null | undefined) => {
+			const file = p ? this.app.vault.getAbstractFileByPath(p) : null;
+			return file instanceof TFile ? file : null;
+		};
+		const note = path && !this.isReadOnly(path) ? fileAt(path) : null;
+		const block =
+			context.getSection?.() && context.sourcePath && !this.isReadOnly(context.sourcePath)
+				? fileAt(context.sourcePath)
+				: null;
+		// A code block that only names the creature is edited through the note.
+		if (note || (block && (hasData || ref))) return { note, block };
+		if (path && this.isReadOnly(path)) {
+			return `"${name}" comes from ${path}, which is read-only. Make a note that extends it, or add fields in a code block.`;
 		}
-		const file = this.app.vault.getAbstractFileByPath(path);
-		if (!(file instanceof TFile)) {
-			notice(`Couldn't find the note of "${name}" (${path}).`);
-			return;
-		}
-		this.sessions.add(new EditSession(this, context, file));
+		return `"${name || context.name}" can't be edited here: it isn't defined in a note, and its code block can't be found.`;
 	}
 
 	endSession(session: EditSession) {
