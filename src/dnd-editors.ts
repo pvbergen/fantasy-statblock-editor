@@ -123,13 +123,26 @@ export class SavesEditor extends BonusListEditor {
 			this.updates.push(update);
 			box.addEventListener("change", () => {
 				const value = calc(ability);
-				if (box.checked && !input.value.trim() && value != null) input.value = String(value);
+				if (box.checked && !input.value.trim()) {
+					if (value == null) {
+						// Nothing to calculate (no cr or stats): type the bonus.
+						input.focus();
+						return;
+					}
+					input.value = String(value);
+				}
 				if (!box.checked) input.value = "";
 				input.dispatchEvent(new Event("input", { bubbles: true }));
 			});
 			input.addEventListener("input", () => {
-				box.checked = input.value.trim().length > 0;
+				// Ticked while typing; unticked when cleared (except while
+				// typing into a just-ticked save).
+				if (input.value.trim()) box.checked = true;
+				else if (document.activeElement != input) box.checked = false;
 				update();
+			});
+			input.addEventListener("blur", () => {
+				if (!input.value.trim()) box.checked = false;
 			});
 			this.rows.push({
 				key: entry?.key ?? matchCase(ability.charAt(0).toUpperCase() + ability.slice(1), example ?? "STR"),
