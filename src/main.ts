@@ -32,6 +32,8 @@ const DEFAULT_SETTINGS: Settings = {
 
 /** How long to wait for a rendered statblock to be attached to the page. */
 const ATTACH_TIMEOUT_MS = 3000;
+/** How long to wait for Fantasy Statblocks' API after it announced loading. */
+const API_TIMEOUT_MS = 15000;
 
 export default class StatblockEditorPlugin extends Plugin {
 	settings: Settings = DEFAULT_SETTINGS;
@@ -50,12 +52,41 @@ export default class StatblockEditorPlugin extends Plugin {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
 		this.addSettingTab(new EditorSettingTab(this.app, this));
 
-		// Fantasy Statblocks may load after this plugin.
-		this.app.workspace.onLayoutReady(() => this.connect(true));
+		// Fantasy Statblocks may load after this plugin, or be reloaded (e.g. by Hot Reload).
+		this.app.workspace.onLayoutReady(() => this.connectWhenReady(true));
+		this.register(() => {
+			if (this.connectTimer != null) window.clearInterval(this.connectTimer);
+		});
 		this.registerEvent(
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			(this.app.workspace as any).on("fantasy-statblocks:loaded", () => this.connect(false))
+			(this.app.workspace as any).on("fantasy-statblocks:loaded", () => this.connectWhenReady(false))
 		);
+	}
+
+	private connectTimer: number | null = null;
+
+	/**
+	 * Connects as soon as Fantasy Statblocks' API is there. It announces
+	 * "loaded" at the start of loading, before `window.FantasyStatblocks`
+	 * is set, so wait for it (up to API_TIMEOUT_MS).
+	 */
+	private connectWhenReady(warn: boolean) {
+		if (this.connectTimer != null) window.clearInterval(this.connectTimer);
+		this.connectTimer = null;
+		const old = this.connectedApi;
+		const started = Date.now();
+		const ready = () => this.api?.registerMenuItems && this.api.onRender && this.api != old;
+		if (ready() || (this.api && this.api == old)) {
+			this.connect(warn);
+			return;
+		}
+		this.connectTimer = window.setInterval(() => {
+			const timedOut = Date.now() - started > API_TIMEOUT_MS;
+			if (!ready() && !timedOut) return;
+			window.clearInterval(this.connectTimer!);
+			this.connectTimer = null;
+			this.connect(warn);
+		}, 100);
 	}
 
 	private connectedApi: FantasyStatblocksApi | null = null;
