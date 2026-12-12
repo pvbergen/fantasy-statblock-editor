@@ -1,0 +1,429 @@
+/* Edit mode on a rendered statblock */
+.sbe-editing {
+	outline: 2px dashed var(--interactive-accent);
+	outline-offset: 4px;
+	border-radius: var(--radius-s);
+}
+.sbe-editing [data-statblock-block] {
+	cursor: pointer;
+	border-radius: var(--radius-s);
+}
+/* Outline only the innermost hovered block. */
+.sbe-editing [data-statblock-block]:hover:not(:has([data-statblock-block]:hover)) {
+	outline: 2px solid hsla(var(--interactive-accent-hsl), 0.6);
+	outline-offset: 1px;
+	background-color: hsla(var(--interactive-accent-hsl), 0.08);
+}
+.sbe-editing .sbe-selected {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+	background-color: hsla(var(--interactive-accent-hsl), 0.12);
+}
+
+.sbe-toolbar {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: var(--size-4-2) var(--size-4-3);
+	margin-bottom: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	font-size: var(--font-ui-small);
+}
+.sbe-toolbar-title {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	min-width: 0;
+	flex: 0 1 auto;
+	font-weight: var(--font-semibold);
+	white-space: nowrap;
+}
+.sbe-toolbar-icon {
+	display: flex;
+	color: var(--interactive-accent);
+}
+/* Long paths are cut off (full path on hover) instead of wrapping the toolbar. */
+.sbe-toolbar-path {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	direction: rtl;
+	text-align: left;
+	font-weight: normal;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+/* Takes only the space left over, so the path is cut last. */
+.sbe-toolbar-hint {
+	color: var(--text-muted);
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sbe-toolbar-buttons {
+	display: flex;
+	gap: var(--size-4-2);
+	margin-left: auto;
+}
+
+/* Editor next to the clicked block */
+.sbe-popover {
+	position: fixed;
+	z-index: var(--layer-popover);
+	width: min(440px, calc(100vw - 16px));
+	max-height: min(75vh, 720px);
+	display: flex;
+	flex-direction: column;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-l);
+	font-size: var(--font-ui-small);
+}
+.sbe-popover:focus {
+	outline: none;
+}
+.sbe-popover-header {
+	display: flex;
+	align-items: center;
+	padding: var(--size-4-2) var(--size-4-3);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+.sbe-popover-title {
+	flex: 1;
+	font-weight: var(--font-semibold);
+	font-size: var(--font-ui-medium);
+}
+.sbe-popover-body {
+	overflow-y: auto;
+	padding: var(--size-4-3);
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-4);
+}
+.sbe-popover-footer {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	border-top: 1px solid var(--background-modifier-border);
+}
+.sbe-popover-keys {
+	flex: 1;
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.sbe-field-label {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-1);
+	font-weight: var(--font-medium);
+}
+.sbe-field-label code {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sbe-field-origin {
+	margin-left: auto;
+	font-weight: normal;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sbe-field-origin.is-inherited,
+.sbe-trait-origin.is-inherited {
+	color: var(--text-accent);
+}
+.sbe-field-origin.is-empty {
+	color: var(--text-faint);
+}
+.sbe-reset {
+	margin-left: var(--size-4-2);
+	cursor: pointer;
+}
+.sbe-field-note {
+	margin-top: var(--size-4-1);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+.sbe-field.is-readonly .sbe-field-input {
+	opacity: 0.6;
+}
+.sbe-field-input input[type="text"],
+.sbe-field-input textarea,
+.sbe-trait input[type="text"],
+.sbe-trait textarea {
+	width: 100%;
+}
+.sbe-field-input textarea,
+.sbe-trait textarea {
+	resize: vertical;
+	min-height: 2.4em;
+	font-family: inherit;
+}
+.sbe-field-input .is-reset {
+	opacity: 0.4;
+	text-decoration: line-through;
+}
+.sbe-yaml {
+	font-family: var(--font-monospace) !important;
+}
+
+.sbe-stats {
+	display: grid;
+	/* Up to 6 per row; tables with more headers wrap. */
+	grid-template-columns: repeat(var(--sbe-columns, 6), 1fr);
+	gap: var(--size-4-2);
+}
+.sbe-stat {
+	text-align: center;
+}
+.sbe-stat-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	text-transform: uppercase;
+}
+.sbe-stat input[type="text"] {
+	width: 100%;
+	text-align: center;
+}
+
+.sbe-entries,
+.sbe-trait-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+}
+.sbe-entry {
+	display: grid;
+	grid-template-columns: 9em 1fr auto;
+	gap: var(--size-4-2);
+	align-items: start;
+}
+.sbe-add {
+	align-self: flex-start;
+}
+
+.sbe-trait {
+	padding: var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+.sbe-trait.is-target {
+	border-color: var(--interactive-accent);
+	box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+.sbe-trait.is-deleted {
+	opacity: 0.5;
+}
+.sbe-trait.is-deleted .sbe-trait-name {
+	text-decoration: line-through;
+}
+.sbe-trait-head {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-1);
+}
+.sbe-trait-name {
+	flex: 1;
+	font-weight: var(--font-semibold);
+}
+.sbe-trait-origin {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+.sbe-trait-head .clickable-icon.is-disabled {
+	opacity: 0.3;
+	pointer-events: none;
+}
+
+
+/* Empty parts of the layout, shown while editing */
+.sbe-editing .statblock-empty {
+	opacity: 0.5;
+	font-style: italic;
+}
+.sbe-editing .statblock-empty:hover {
+	opacity: 0.85;
+}
+.statblock-empty-placeholder .property-name {
+	font-weight: bold;
+	font-style: normal;
+}
+
+/* Hints under fields: dice averages, calculated values, placeholders */
+.sbe-hints {
+	margin-top: var(--size-4-1);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.sbe-hint {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sbe-hint.is-warning {
+	color: var(--text-warning);
+}
+.sbe-calc {
+	white-space: nowrap;
+}
+.sbe-hint-action,
+.sbe-calc {
+	margin-left: var(--size-4-2);
+	cursor: pointer;
+	font-size: var(--font-ui-smaller);
+}
+
+/* Reference values to insert (attack bonus, DC, spellcasting) */
+.sbe-reference {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1) var(--size-4-3);
+	margin: var(--size-4-1) 0 var(--size-4-2);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+.sbe-reference-item {
+	white-space: nowrap;
+}
+.sbe-chip {
+	padding: 0 var(--size-4-1);
+	border-radius: var(--radius-s);
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+	text-decoration: none;
+	cursor: pointer;
+}
+.sbe-chip:hover {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.sbe-stat-mod {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	min-height: 1.2em;
+}
+
+/* Saves and skills */
+.sbe-saves {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: var(--size-4-2) var(--size-4-3);
+}
+.sbe-save {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	flex-wrap: wrap;
+}
+.sbe-save label {
+	min-width: 3.6em;
+	white-space: nowrap;
+}
+.sbe-bonus {
+	width: 3.5em !important;
+	text-align: center;
+}
+.sbe-skills {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+.sbe-skill {
+	display: grid;
+	grid-template-columns: 1fr auto 3.5em 4.5em auto;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+.sbe-skill-hint {
+	grid-column: 1 / -1;
+	margin-top: 0;
+}
+.sbe-add-skill {
+	align-self: flex-start;
+}
+
+/* Creature types */
+.sbe-types {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+button.sbe-type {
+	font-size: var(--font-ui-smaller);
+	padding: 2px var(--size-4-2);
+	height: auto;
+	box-shadow: none;
+	border: 1px solid var(--background-modifier-border);
+	background: transparent;
+	color: var(--text-muted);
+}
+button.sbe-type.is-active {
+	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+.sbe-type-other {
+	width: 100%;
+}
+.sbe-choice {
+	width: 100%;
+}
+
+/* Image picker */
+.sbe-image {
+	display: flex;
+	gap: var(--size-4-2);
+}
+.sbe-image input {
+	flex: 1;
+}
+.sbe-image-preview img {
+	margin-top: var(--size-4-2);
+	max-width: 100%;
+	max-height: 160px;
+	border-radius: var(--radius-s);
+}
+.sbe-image-suggestion {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3);
+}
+.sbe-image-suggestion img {
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+	border-radius: var(--radius-s);
+	flex: none;
+}
+.sbe-image-suggestion-path {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+/* Copying entries from other creatures */
+.sbe-add-buttons {
+	display: flex;
+	gap: var(--size-4-2);
+	flex-wrap: wrap;
+}
+.sbe-trait-suggestion-name {
+	font-weight: var(--font-semibold);
+}
+.sbe-trait-suggestion-creature,
+.sbe-trait-suggestion-desc {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
