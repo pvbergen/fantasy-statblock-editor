@@ -140,3 +140,12 @@ Noted during development; not needed for the first version.
 5. **Spell entries.** Tag rendered spell lines with their index (like `data-statblock-trait`), to jump to the clicked line.
 
 Found along the way (a bug, not an extension): when an *ancestor* of a rendered creature changes, `StatBlockRenderer` sets `this.monster` to the ancestor (`fantasy-statblocks:bestiary:creature-added` handler in `src/view/statblock.ts`), so the statblock may show the parent until the note is reopened.
+
+## Releasing
+
+```
+npm version patch      # or minor: updates package.json, manifest.json, versions.json, commits and tags
+git push --follow-tags # the "Release" workflow tests, builds and publishes the release
+```
+
+Install a release with [BRAT](https://github.com/TfTHacker/obsidian42-brat) until the plugin is in the community list.
