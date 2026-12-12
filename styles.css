@@ -445,3 +445,7 @@ button.sbe-type.is-active {
 	align-items: center;
 	gap: var(--size-4-2);
 }
+.sbe-choice-other {
+	margin-top: var(--size-4-1);
+	width: 100%;
+}

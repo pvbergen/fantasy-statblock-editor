@@ -65,7 +65,7 @@ How the editor shows a field and which calculations help with it is part of the 
 - `fields`, per frontmatter field (on the layout, or on a block for that block only):
   - `label`: shown instead of the field name.
   - `input`: `text`, `textarea`, `lines`, `select`, `multiselect`, `checkbox`, `image`, `entries`, `spells`, `scores`, `yaml`, `traits`, or a system's input (`dnd5e.saves`, `dnd5e.skills`, `daggerheart.experiences`). Without it, the block type decides (traits, table → scores, saves/spells → entries, image) and then the value.
-  - `options` (select, multiselect; numbers stay numbers), `other` (multiselect: own values allowed), `keepCase` (new choices written as in `options`, e.g. "Very Close", instead of lowercase; a note's own spelling always stays).
+  - `options` (select, multiselect; numbers stay numbers), `other` (own values: multiselect adds them as choices, select offers "Other…" with a text field), `keepCase` (new choices written as in `options`, e.g. "Very Close", instead of lowercase; a note's own spelling always stays).
   - `placeholders`: template values that count as empty and are flagged, e.g. `["range", "X/Y"]`.
   - `kinds` (traits): kinds written after the entry's name, shown as a dropdown: `["Passive", "Action", "Reaction"]` turns "Parry - Reaction" into "Parry" + Reaction. `kindSeparator` (default `" - "`).
   - `folder`: image folder to pick from, or the spell notes to link (else the plugin settings).
@@ -91,9 +91,9 @@ Items with `itemblock: inline` live in their note's code block; edit them there.
 For layouts with `"system": "daggerheart"`. Nothing is calculated or suggested from the tier: the numbers stay yours. The editor helps with how values are written:
 
 - **Features** show their kind (Passive, Action, Reaction) as a dropdown next to the name; it's written as before ("Parry - Reaction"). Features without a kind are flagged.
-- **Type, range, tier** are dropdowns (`dh_type`, `dh_range`, `dh_tier`).
+- **Type, range, tier** are dropdowns (`dh_type`, `dh_range`, `dh_tier`); type and item category take own values ("Other…", e.g. "Signature Weapon").
 - **Experiences** (`daggerheart.experiences`): one row per experience with its bonus, written back as "Swordplay +3, Etiquette +2".
-- **Checks** (`daggerheart.thresholds`, `daggerheart.damage`, `daggerheart.attackModifier`): thresholds as `8/15` (Major lower than Severe, or `None`); damage with dice and type (`2d6+3 phy`, `d8 mag`, `5 phy`); attack modifier with a sign (`2` → `+2`).
+- **Checks** (`daggerheart.thresholds`, `daggerheart.damage`, `daggerheart.attackModifier`): thresholds as `8/15` (Major lower than Severe, or `None`); damage with dice and type (`2d6+3 phy`, `d8 mag`, `5 phy`, `d8+5 (Physical)`); attack modifier with a sign (`2` → `+2`).
 - **Template leftovers** of the monster template (`range`, `X/Y`, `XdY+Z phy/mag`, `name`) are flagged and count as empty in dropdowns.
 - The attack line (`dh_attack`) edits range and damage with it.
 

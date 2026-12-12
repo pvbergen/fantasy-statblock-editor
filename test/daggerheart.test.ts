@@ -12,7 +12,10 @@ test("thresholds", () => {
 });
 
 test("damage", () => {
-	for (const ok of ["2d6+3 phy", "d8+3 phy", "d10 mag", "5 phy", "2d6 + 3 MAG", "d8 phy/mag"]) assert.equal(damageProblem(ok), null, ok);
+	for (const ok of ["2d6+3 phy", "d8+3 phy", "d10 mag", "5 phy", "2d6 + 3 MAG", "d8 phy/mag", "d8+5 (Physical)", "2d6 Magic", "d6 (phy)", "d8 physical"]) {
+		assert.equal(damageProblem(ok), null, ok);
+	}
+	assert.match(damageProblem("d8+5 (Fire)")!, /Write damage/);
 	assert.match(damageProblem("2d6+3")!, /phy or mag/);
 	assert.match(damageProblem("XdY+Z phy/mag")!, /Write damage/);
 });

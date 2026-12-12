@@ -27,7 +27,8 @@
 				"Standard",
 				"Support"
 			],
-			"keepCase": true
+			"keepCase": true,
+			"other": true
 		},
 		"dh_desc": {
 			"label": "Description",

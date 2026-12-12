@@ -15,10 +15,17 @@ function vaultCase(choice: string | number, example: unknown, keepCase = false):
 
 const same = (a: unknown, b: unknown) => String(a).trim().toLowerCase() == String(b).trim().toLowerCase();
 
-/** One of the layout's options; a different value in the note stays selectable. */
+/** Value of the "Other…" choice (`"other": true`). */
+const OTHER = "other";
+
+/**
+ * One of the layout's options; a different value in the note stays
+ * selectable. With `"other": true`, "Other…" takes an own value.
+ */
 export class SelectEditor extends FieldBase {
 	private select: HTMLSelectElement;
 	private values: (string | number)[] = [];
+	private otherInput: HTMLInputElement | null = null;
 
 	constructor(parent: HTMLElement, host: EditorHost, field: string) {
 		super(parent, host, field);
@@ -39,13 +46,36 @@ export class SelectEditor extends FieldBase {
 			const value = current !== "" && same(option, current) ? current : vaultCase(option, current, this.config.keepCase);
 			add(String(option), value as string | number);
 		}
-		if (current !== "" && selected == "") add(String(current), current as string | number);
+		if (this.config.other) {
+			this.select.createEl("option", { text: "Other…", value: OTHER });
+			const input = this.inputEl.createEl("input", { type: "text", cls: "sbe-choice-other" });
+			input.placeholder = "Own value";
+			this.otherInput = input;
+			// A value that isn't one of the options is an own value.
+			if (current !== "" && selected == "") {
+				input.value = String(current);
+				selected = OTHER;
+			}
+			const toggle = () => input.toggle(this.select.value == OTHER);
+			this.select.addEventListener("change", () => {
+				toggle();
+				if (this.select.value == OTHER) input.focus();
+			});
+			toggle();
+		} else if (current !== "" && selected == "") {
+			add(String(current), current as string | number);
+		}
 		this.select.value = selected;
+		this.otherInput?.toggle(selected == OTHER);
 		this.finish();
 	}
 
 	protected read(): unknown {
-		if (this.select.value == "") {
+		if (this.select.value == OTHER && this.otherInput) {
+			const text = this.otherInput.value.trim();
+			if (text) return String(this.initial ?? "").trim() == text ? this.initial : text;
+		}
+		if (this.select.value == "" || this.select.value == OTHER) {
 			// Nothing chosen: keep an empty value (or placeholder) as it was.
 			const empty = this.initial == null || this.initial === "" || isPlaceholder(this.initial, this.config);
 			return empty ? this.initial : undefined;

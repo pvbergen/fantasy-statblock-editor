@@ -21,7 +21,8 @@
 				"Loot",
 				"Consumable"
 			],
-			"keepCase": true
+			"keepCase": true,
+			"other": true
 		},
 		"dh_trait": {
 			"label": "Trait",

@@ -13,14 +13,17 @@ export function thresholdsProblem(text: string): string | null {
 	return null;
 }
 
-const DAMAGE = /^(?:\d*d\d+(?:\s*[+-]\s*\d+)?|\d+)\s+(phy|mag)(?:\/(phy|mag))?$/i;
+const AMOUNT = "(?:\\d*d\\d+(?:\\s*[+-]\\s*\\d+)?|\\d+)";
+const TYPE = "(?:phy|mag|physical|magic|magical)";
+/** "2d6+3 phy", "d8+5 (Physical)", "d8 phy/mag". */
+const DAMAGE = new RegExp(`^${AMOUNT}\\s+(?:${TYPE}(?:\\s*/\\s*${TYPE})?|\\(\\s*${TYPE}(?:\\s*/\\s*${TYPE})?\\s*\\))$`, "i");
 
-/** Problem with damage ("2d6+3 phy", "d8 mag", "5 phy"); null if fine. */
+/** Problem with damage ("2d6+3 phy", "d8+5 (Physical)", "5 phy"); null if fine. */
 export function damageProblem(text: string): string | null {
 	const value = text.trim();
 	if (!value || DAMAGE.test(value)) return null;
-	if (/^(?:\d*d\d+(?:\s*[+-]\s*\d+)?|\d+)$/i.test(value)) return "Add the damage type: phy or mag.";
-	return "Write damage as dice, bonus and type: 2d6+3 phy, d8 mag or 5 phy.";
+	if (new RegExp(`^${AMOUNT}$`, "i").test(value)) return "Add the damage type: phy or mag.";
+	return "Write damage as dice, bonus and type: 2d6+3 phy, d8 mag, 5 phy or d8+5 (Physical).";
 }
 
 /** "+2" for "2" (attack modifiers are written with a sign); null if fine. */
