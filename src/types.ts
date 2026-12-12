@@ -57,6 +57,8 @@ export interface StatblockRenderContext {
 }
 
 export interface FantasyStatblocksApi {
+	/** Version of the plugin API; raised on incompatible changes. */
+	pluginApiVersion?: number;
 	registerMenuItems?(
 		callback: (menu: Menu, context: StatblockRenderContext) => void
 	): () => void;
@@ -72,6 +74,16 @@ export interface FantasyStatblocksApi {
 	transformLinks?(source: string): string;
 	/** Turns placeholders back into links. */
 	stringifyLinks?(source: string): string;
+}
+
+/** Version of Fantasy Statblocks' plugin API this plugin is written for. */
+export const API_VERSION = 1;
+
+/** Whether Fantasy Statblocks offers the plugin API this plugin needs. */
+export function supportsApi(
+	api: FantasyStatblocksApi | null | undefined
+): api is FantasyStatblocksApi & Required<Pick<FantasyStatblocksApi, "registerMenuItems" | "onRender">> {
+	return api?.pluginApiVersion == API_VERSION && !!api.registerMenuItems && !!api.onRender;
 }
 
 declare global {
