@@ -2,7 +2,7 @@
 
 Edit [Fantasy Statblocks](https://github.com/javalent/fantasy-statblocks) visually in Obsidian: click a part of a rendered statblock and change the frontmatter behind it. The frontmatter stays the single source of truth; you can still edit it directly.
 
-Desktop only. Monsters only for now (D&D and Daggerheart layouts); items are easier to manage in the frontmatter.
+Desktop only. Creatures (D&D and Daggerheart) and, with the [Fantasy Statblock Itemary](https://github.com/pvbergen/fantasy-statblock-itemary), items.
 
 Requires Fantasy Statblocks with the plugin API, version 1 (`pluginApiVersion`). Until it's part of a Fantasy Statblocks release, install the `develop` branch of [pvbergen/fantasy-statblocks](https://github.com/pvbergen/fantasy-statblocks/tree/develop). Without it the plugin shows a notice and stays inactive.
 
@@ -61,11 +61,13 @@ How the editor shows a field and which calculations help with it is part of the 
 }
 ```
 
-- `system`: the game system whose calculations the layout uses: `dnd5e`, `daggerheart` (no calculations yet) or none.
+- `system`: the game system whose calculations the layout uses: `dnd5e`, `daggerheart` or none.
 - `fields`, per frontmatter field (on the layout, or on a block for that block only):
   - `label`: shown instead of the field name.
-  - `input`: `text`, `textarea`, `lines`, `select`, `multiselect`, `checkbox`, `image`, `entries`, `spells`, `scores`, `yaml`, `traits`, or a system's input (`dnd5e.saves`, `dnd5e.skills`). Without it, the block type decides (traits, table → scores, saves/spells → entries, image) and then the value.
-  - `options` (select, multiselect; numbers stay numbers), `other` (multiselect: own values allowed).
+  - `input`: `text`, `textarea`, `lines`, `select`, `multiselect`, `checkbox`, `image`, `entries`, `spells`, `scores`, `yaml`, `traits`, or a system's input (`dnd5e.saves`, `dnd5e.skills`, `daggerheart.experiences`). Without it, the block type decides (traits, table → scores, saves/spells → entries, image) and then the value.
+  - `options` (select, multiselect; numbers stay numbers), `other` (multiselect: own values allowed), `keepCase` (new choices written as in `options`, e.g. "Very Close", instead of lowercase; a note's own spelling always stays).
+  - `placeholders`: template values that count as empty and are flagged, e.g. `["range", "X/Y"]`.
+  - `kinds` (traits): kinds written after the entry's name, shown as a dropdown: `["Passive", "Action", "Reaction"]` turns "Parry - Reaction" into "Parry" + Reaction. `kindSeparator` (default `" - "`).
   - `folder`: image folder to pick from, or the spell notes to link (else the plugin settings).
   - `with`: fields edited together with this one, shown right after it.
   - `related`: lists *Add from another creature…* also searches.
@@ -73,9 +75,27 @@ How the editor shows a field and which calculations help with it is part of the 
   - `note`: text under the input. `helper`: a system calculation (below). `averages: false`: no dice averages in this field.
 - Blocks: `editor.add` adds fields to the block's editor; `editor.fields` overrides the layout's settings for the block.
 
-Layouts without `editor` use the defaults of the system chosen in the settings (*System for other layouts*). They're in `presets/dnd5e.json` and `presets/daggerheart.json`, in the same format, and are a good start to copy into a layout.
+Layouts without `editor` use the defaults of the system chosen in the settings (*System for other layouts*); item layouts use that system's item defaults. They're in `presets/` (`dnd5e.json`, `daggerheart.json`, `dnd5e-item.json`, `daggerheart-item.json`), in the same format, and are a good start to copy into a layout.
 
-The same settings work for any layout: Daggerheart adversaries (`dh_*` fields, tier as a dropdown) and, once Fantasy Statblocks supports it for items, item layouts.
+### Items
+
+Itemblocks (rendered by the [Fantasy Statblock Itemary](https://github.com/pvbergen/fantasy-statblock-itemary)) are edited like creatures: item notes (`itemblock: true`), fields in `itemblock` code blocks, `extends` between items, *Add from another item…* for properties and features. The item layouts' `editor` settings are part of the itemary's layouts (edit them in its settings). Defaults:
+
+- D&D (`dnd5e-item`): type and rarity as dropdowns, attunement and description with notes, properties (`traits`), image.
+- Daggerheart (`daggerheart-item`): tier, category, trait, range and burden as dropdowns; damage and thresholds checked (below).
+
+Items with `itemblock: inline` live in their note's code block; edit them there.
+
+### Daggerheart
+
+For layouts with `"system": "daggerheart"`. Nothing is calculated or suggested from the tier: the numbers stay yours. The editor helps with how values are written:
+
+- **Features** show their kind (Passive, Action, Reaction) as a dropdown next to the name; it's written as before ("Parry - Reaction"). Features without a kind are flagged.
+- **Type, range, tier** are dropdowns (`dh_type`, `dh_range`, `dh_tier`).
+- **Experiences** (`daggerheart.experiences`): one row per experience with its bonus, written back as "Swordplay +3, Etiquette +2".
+- **Checks** (`daggerheart.thresholds`, `daggerheart.damage`, `daggerheart.attackModifier`): thresholds as `8/15` (Major lower than Severe, or `None`); damage with dice and type (`2d6+3 phy`, `d8 mag`, `5 phy`); attack modifier with a sign (`2` → `+2`).
+- **Template leftovers** of the monster template (`range`, `X/Y`, `XdY+Z phy/mag`, `name`) are flagged and count as empty in dropdowns.
+- The attack line (`dh_attack`) edits range and damage with it.
 
 ### D&D 5e helpers
 
@@ -136,10 +156,8 @@ Noted during development; not needed for the first version.
 1. ~~**Editable fields declared in the layout.**~~ Done in the editor without changing Fantasy Statblocks: blocks and layouts carry an `editor` key (see *Layout settings*).
 2. ~~**Render event.**~~ Done: `api.onRender()` (used for edit mode in the editing view). Could also keep the selected block highlighted across re-renders.
 3. **Raw creature with path.** `getCreatureSource(name)` returning the unmerged definition and its note; the editor currently re-reads the note itself.
-4. **Items.** The editor's settings and inputs work for item layouts already; what's missing is in Fantasy Statblocks: `preview` and `setShowEmpty` for `ItemBlockRenderer` (render context), `getExtensions`/`getCreaturePath` for items (a `kind` parameter), and item entries for *Add from another creature…*. Then the editor's two `kind == "monster"` checks in `main.ts` can go.
+4. ~~**Items.**~~ Done: items render through Fantasy Statblocks' plugin API with the itemary as their store; the editor gets paths, extensions, layouts and items for *Add from another item…* from the itemary's API.
 5. **Spell entries.** Tag rendered spell lines with their index (like `data-statblock-trait`), to jump to the clicked line.
-
-Found along the way (a bug, not an extension): when an *ancestor* of a rendered creature changes, `StatBlockRenderer` sets `this.monster` to the ancestor (`fantasy-statblocks:bestiary:creature-added` handler in `src/view/statblock.ts`), so the statblock may show the parent until the note is reopened.
 
 ## Releasing
 

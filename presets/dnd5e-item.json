@@ -1,0 +1,49 @@
+{
+	"system": "dnd5e",
+	"fields": {
+		"type": {
+			"input": "select",
+			"options": [
+				"Armor",
+				"Potion",
+				"Ring",
+				"Rod",
+				"Scroll",
+				"Staff",
+				"Wand",
+				"Weapon",
+				"Wondrous Item"
+			]
+		},
+		"subtype": {
+			"label": "Subtype",
+			"note": "E.g. the weapon or armor (longsword, plate), or what it is (bracer, instrument)."
+		},
+		"rarity": {
+			"input": "select",
+			"options": [
+				"Common",
+				"Uncommon",
+				"Rare",
+				"Very Rare",
+				"Legendary",
+				"Artifact",
+				"Varies"
+			]
+		},
+		"attunement": {
+			"label": "Attunement",
+			"note": "1 for “requires attunement”, or who can attune (“by a wizard”). Empty: none."
+		},
+		"desc": {
+			"label": "Description",
+			"input": "textarea"
+		},
+		"traits": {
+			"label": "Properties"
+		},
+		"image": {
+			"input": "image"
+		}
+	}
+}

@@ -9,7 +9,25 @@
 				2,
 				3,
 				4
-			]
+			],
+			"keepCase": true
+		},
+		"dh_type": {
+			"label": "Type",
+			"input": "select",
+			"options": [
+				"Bruiser",
+				"Horde",
+				"Leader",
+				"Minion",
+				"Ranged",
+				"Skulk",
+				"Social",
+				"Solo",
+				"Standard",
+				"Support"
+			],
+			"keepCase": true
 		},
 		"dh_desc": {
 			"label": "Description",
@@ -20,32 +38,83 @@
 			"input": "textarea"
 		},
 		"dh_difficulty": {
-			"label": "Difficulty"
+			"label": "Difficulty",
+			"placeholders": [
+				"XX"
+			]
 		},
 		"dh_thresholds": {
-			"label": "Thresholds"
+			"label": "Thresholds",
+			"helper": "daggerheart.thresholds",
+			"placeholders": [
+				"X/Y"
+			]
 		},
 		"dh_hp": {
-			"label": "HP"
+			"label": "HP",
+			"placeholders": [
+				"X"
+			]
 		},
 		"dh_stress": {
-			"label": "Stress"
+			"label": "Stress",
+			"placeholders": [
+				"X"
+			]
 		},
 		"dh_atk": {
-			"label": "Attack modifier"
+			"label": "Attack modifier",
+			"helper": "daggerheart.attackModifier",
+			"placeholders": [
+				"X"
+			]
 		},
 		"dh_attack": {
-			"label": "Attack"
+			"label": "Attack",
+			"placeholders": [
+				"name"
+			],
+			"with": [
+				"dh_range",
+				"dh_damage"
+			]
 		},
 		"dh_experience": {
 			"label": "Experience",
-			"input": "textarea"
+			"input": "daggerheart.experiences"
 		},
 		"dh_features": {
-			"label": "Features"
+			"label": "Features",
+			"kinds": [
+				"Passive",
+				"Action",
+				"Reaction"
+			]
 		},
 		"image": {
 			"input": "image"
+		},
+		"dh_range": {
+			"label": "Range",
+			"input": "select",
+			"options": [
+				"Melee",
+				"Very Close",
+				"Close",
+				"Far",
+				"Very Far"
+			],
+			"keepCase": true,
+			"placeholders": [
+				"range"
+			]
+		},
+		"dh_damage": {
+			"label": "Damage",
+			"helper": "daggerheart.damage",
+			"placeholders": [
+				"XdY+Z phy/mag"
+			]
 		}
 	}
 }

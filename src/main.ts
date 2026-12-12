@@ -1,5 +1,6 @@
 import { Notice, Plugin, PluginSettingTab, Setting, TFile, normalizePath, type App } from "obsidian";
 import { EditSession, type DataSources } from "./session";
+import { inFrontmatter, kindOf, type EntryKind } from "./kinds";
 import { SYSTEMS } from "./systems";
 import { API_VERSION, supportsApi, type FantasyStatblocksApi, type StatblockRenderContext } from "./types";
 
@@ -42,6 +43,11 @@ export default class StatblockEditorPlugin extends Plugin {
 
 	get api(): FantasyStatblocksApi | undefined {
 		return window.FantasyStatblocks;
+	}
+
+	/** What a statblock shows (creature, item); null if it can't be edited. */
+	kindOf(context: StatblockRenderContext): EntryKind | null {
+		return kindOf(context, this.api, window.FantasyStatblocksItemary);
 	}
 
 	async onload() {
@@ -110,7 +116,7 @@ export default class StatblockEditorPlugin extends Plugin {
 		}
 		this.disconnect.push(
 			api.registerMenuItems((menu, context) => {
-				if (context.kind != "monster") return;
+				if (!this.kindOf(context)) return;
 				const session = this.sessionFor(context.containerEl);
 				menu.addItem((item) =>
 					item
@@ -137,7 +143,7 @@ export default class StatblockEditorPlugin extends Plugin {
 	 */
 	private onRendered(context: StatblockRenderContext): () => void {
 		let cancelled = false;
-		if (context.kind == "monster" && this.settings.editInEditingView) {
+		if (this.kindOf(context) && this.settings.editInEditingView) {
 			// The block is rendered before it's attached to the page.
 			const started = Date.now();
 			const check = () => {
@@ -178,32 +184,39 @@ export default class StatblockEditorPlugin extends Plugin {
 		const notice = (text: string) => {
 			if (!automatic) new Notice(text);
 		};
-		const sources = this.sourcesOf(context);
+		const kind = this.kindOf(context);
+		if (!kind) {
+			notice("This statblock can't be edited.");
+			return;
+		}
+		const sources = this.sourcesOf(context, kind);
 		if (typeof sources == "string") {
 			notice(sources);
 			return;
 		}
-		this.sessions.add(new EditSession(this, context, sources));
+		this.sessions.add(new EditSession(this, context, sources, kind));
 	}
 
 	/**
-	 * Where a statblock's data can be edited: the creature's note and/or the
+	 * Where a statblock's data can be edited: the entry's note and/or the
 	 * code block. A message if neither is editable.
 	 */
-	private sourcesOf(context: StatblockRenderContext): DataSources | string {
+	private sourcesOf(context: StatblockRenderContext, kind: EntryKind): DataSources | string {
 		const params = context.params ?? {};
-		const ref = params.creature ?? params.monster;
-		// Data in the code block: more than which creature and layout to show.
-		const SELECTORS = ["creature", "monster", "layout", "statblock", "note"];
-		const hasData = Object.keys(params).some((k) => !SELECTORS.includes(k));
-		// Without creature/monster, an empty code block shows its note's frontmatter.
+		const ref = params.creature ?? params.monster ?? params.item;
+		// Data in the code block: more than which entry and layout to show.
+		const hasData = Object.keys(params).some((k) => !kind.selectors.includes(k));
+		// Without a reference, an empty code block shows its note's frontmatter.
 		const name = String(ref ?? (hasData ? "" : context.name));
-		const path = name ? this.api?.getCreaturePath?.(name) : null;
+		const path = name ? kind.pathOf(name) : null;
 		const fileAt = (p: string | null | undefined) => {
 			const file = p ? this.app.vault.getAbstractFileByPath(p) : null;
 			return file instanceof TFile ? file : null;
 		};
-		const note = path && !this.isReadOnly(path) ? fileAt(path) : null;
+		// `statblock: inline` / `itemblock: inline`: the data is in the note's code block, not its frontmatter.
+		const defining = fileAt(path);
+		const inline = defining && !inFrontmatter(this.app.metadataCache.getFileCache(defining)?.frontmatter, kind);
+		const note = path && !inline && !this.isReadOnly(path) ? defining : null;
 		const block =
 			context.getSection?.() && context.sourcePath && !this.isReadOnly(context.sourcePath)
 				? fileAt(context.sourcePath)
@@ -213,6 +226,7 @@ export default class StatblockEditorPlugin extends Plugin {
 		if (path && this.isReadOnly(path)) {
 			return `"${name}" comes from ${path}, which is read-only. Make a note that extends it, or add fields in a code block.`;
 		}
+		if (inline) return `"${name}" is defined in the code block of ${path}; edit it there.`;
 		return `"${name || context.name}" can't be edited here: it isn't defined in a note, and its code block can't be found.`;
 	}
 
@@ -263,7 +277,7 @@ class EditorSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("System for other layouts")
 			.setDesc(
-				'Layouts can say how the editor shows their fields and which calculations it offers ("editor" in the layout JSON, see the README). Layouts without it use this system\'s defaults.'
+				'Layouts can say how the editor shows their fields and which calculations it offers ("editor" in the layout JSON, see the README). Layouts without it use this system\'s defaults (item layouts its item defaults).'
 			)
 			.addDropdown((dropdown) => {
 				dropdown.addOption("", "None (plain fields)");

@@ -427,3 +427,21 @@ button.sbe-type.is-active {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
+
+/* Daggerheart: feature kind next to the name, experiences */
+.sbe-trait-kind {
+	flex: none;
+	max-width: 9em;
+}
+.sbe-experiences {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	margin-bottom: var(--size-4-2);
+}
+.sbe-experience {
+	display: grid;
+	grid-template-columns: 1fr 4.5em auto;
+	align-items: center;
+	gap: var(--size-4-2);
+}

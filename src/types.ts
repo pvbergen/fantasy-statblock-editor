@@ -38,7 +38,8 @@ export interface Layout {
 }
 
 export interface StatblockRenderContext {
-	kind: "monster" | "item";
+	/** "monster" for creatures; other plugins render their own kinds ("item"). */
+	kind: string;
 	name: string;
 	source: Creature;
 	layout: Layout;
@@ -64,7 +65,7 @@ export interface FantasyStatblocksApi {
 	): () => void;
 	/** Called for every rendered block; the returned function when it's removed. */
 	onRender?(callback: (context: StatblockRenderContext) => void | (() => void)): () => void;
-	getLayouts?(kind?: "monster" | "item"): Layout[];
+	getLayouts?(): Layout[];
 	getCreaturePath?(name: string): string | null;
 	getExtensions?(creature: Creature): Creature[];
 	/** All creatures in the bestiary (notes and imported books). */
@@ -86,8 +87,18 @@ export function supportsApi(
 	return api?.pluginApiVersion == API_VERSION && !!api.registerMenuItems && !!api.onRender;
 }
 
+/** The parts of the Fantasy Statblock Itemary's API (`window.FantasyStatblocksItemary`) the editor uses. */
+export interface ItemaryApi {
+	getItems(): Creature[];
+	getItem(name: string): Creature | null;
+	getItemPath(name: string): string | null;
+	getExtensions(item: Creature): Creature[];
+	getLayouts(): Layout[];
+}
+
 declare global {
 	interface Window {
 		FantasyStatblocks?: FantasyStatblocksApi;
+		FantasyStatblocksItemary?: ItemaryApi;
 	}
 }

@@ -27,6 +27,10 @@ export class BlockEditor implements EditorHost {
 		return this.session.plugin.settings.diceAverages;
 	}
 
+	get noun() {
+		return this.session.kind.noun;
+	}
+
 	valueOf(field: string): unknown {
 		const editor = this.fieldEditors.find((e) => e.field == field && e.current);
 		return editor ? editor.current!() : this.data.resolved[field];
@@ -101,13 +105,13 @@ export class BlockEditor implements EditorHost {
 	}
 
 	chooseTrait(field: string, onPick: (trait: Trait) => void): boolean {
-		const creatures = this.session.plugin.api?.getBestiaryCreatures?.() ?? [];
+		const creatures = this.session.kind.all();
 		// The list itself first, then the lists the layout relates to it.
 		const lists = [field, ...(this.config(field).related ?? []).filter((f) => f != field)];
 		const items = traitCatalog(creatures, lists, String(this.data.own.name ?? ""));
 		if (!items.length) return false;
 		const label = lists.map((f) => this.label(f).toLowerCase()).join(", ");
-		new TraitPicker(this.session.plugin.app, items, label, (item) => onPick(item.trait)).open();
+		new TraitPicker(this.session.plugin.app, items, label, this.noun, (item) => onPick(item.trait)).open();
 		return true;
 	}
 

@@ -1,0 +1,83 @@
+{
+	"system": "daggerheart",
+	"fields": {
+		"dh_tier": {
+			"label": "Tier",
+			"input": "select",
+			"options": [
+				1,
+				2,
+				3,
+				4
+			]
+		},
+		"dh_category": {
+			"label": "Category",
+			"input": "select",
+			"options": [
+				"Primary Weapon",
+				"Secondary Weapon",
+				"Armor",
+				"Loot",
+				"Consumable"
+			],
+			"keepCase": true
+		},
+		"dh_trait": {
+			"label": "Trait",
+			"input": "select",
+			"options": [
+				"Agility",
+				"Strength",
+				"Finesse",
+				"Instinct",
+				"Presence",
+				"Knowledge",
+				"Spellcast"
+			],
+			"keepCase": true
+		},
+		"dh_range": {
+			"label": "Range",
+			"input": "select",
+			"options": [
+				"Melee",
+				"Very Close",
+				"Close",
+				"Far",
+				"Very Far"
+			],
+			"keepCase": true
+		},
+		"dh_damage": {
+			"label": "Damage",
+			"helper": "daggerheart.damage"
+		},
+		"dh_burden": {
+			"label": "Burden",
+			"input": "select",
+			"options": [
+				"One-Handed",
+				"Two-Handed"
+			],
+			"keepCase": true
+		},
+		"dh_thresholds": {
+			"label": "Thresholds",
+			"helper": "daggerheart.thresholds"
+		},
+		"dh_armor_score": {
+			"label": "Armor score"
+		},
+		"dh_desc": {
+			"label": "Description",
+			"input": "textarea"
+		},
+		"dh_features": {
+			"label": "Features"
+		},
+		"image": {
+			"input": "image"
+		}
+	}
+}
