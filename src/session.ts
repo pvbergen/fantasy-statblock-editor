@@ -97,13 +97,12 @@ export class EditSession {
 		const title = el.createDiv("sbe-toolbar-title");
 		setIcon(title.createSpan("sbe-toolbar-icon"), "pencil");
 		title.createSpan({ text: `Editing ${this.name}` });
-		const where = [
-			this.sources.note?.path,
-			this.sources.block && this.sources.block != this.sources.note ? `code block in ${this.sources.block.path}` : null,
-			this.sources.block && this.sources.block == this.sources.note ? "code block" : null
-		].filter(Boolean);
-		title.createSpan({ cls: "sbe-toolbar-path", text: where.join(" + ") });
-		el.createDiv({ cls: "sbe-toolbar-hint", text: "Click a part of the statblock to edit it; dimmed parts are empty." });
+		// Where this statblock's data is: the code block if it defines fields, else the note's frontmatter.
+		const where = this.sources.block && this.hasBlockData() ? "Code block" : (this.sources.note?.path ?? "");
+		// The path is cut at its start (right-to-left); the mark keeps "(…).md" in order.
+		const path = title.createSpan({ cls: "sbe-toolbar-path", text: `\u200e${where}` });
+		path.setAttr("title", where);
+		el.createDiv({ cls: "sbe-toolbar-hint", text: "Click to edit · dimmed parts are empty" });
 		const buttons = el.createDiv("sbe-toolbar-buttons");
 		if (!this.context.setShowEmpty) {
 			// Older Fantasy Statblocks: no placeholders, offer empty parts here.
@@ -125,6 +124,11 @@ export class EditSession {
 
 	blockLabel(block: LayoutBlock): string {
 		return blockLabel(block, this.layouts, (field) => this.fieldLabel(field, block));
+	}
+
+	/** Does the code block define fields (more than which creature and layout)? */
+	private hasBlockData(): boolean {
+		return Object.keys(this.context.params ?? {}).some((k) => !SELECTOR_PARAMS.has(k));
 	}
 
 	/** The note links and images are relative to. */

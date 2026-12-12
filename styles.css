@@ -22,7 +22,7 @@
 
 .sbe-toolbar {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: var(--size-4-2) var(--size-4-3);
 	margin-bottom: var(--size-4-2);
@@ -36,24 +36,39 @@
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
+	min-width: 0;
+	flex: 0 1 auto;
 	font-weight: var(--font-semibold);
+	white-space: nowrap;
 }
 .sbe-toolbar-icon {
 	display: flex;
 	color: var(--interactive-accent);
 }
+/* Long paths are cut off (full path on hover) instead of wrapping the toolbar. */
 .sbe-toolbar-path {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	direction: rtl;
+	text-align: left;
 	font-weight: normal;
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
+/* Takes only the space left over, so the path is cut last. */
 .sbe-toolbar-hint {
 	color: var(--text-muted);
-	flex: 1;
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .sbe-toolbar-buttons {
 	display: flex;
 	gap: var(--size-4-2);
+	margin-left: auto;
 }
 
 /* Editor next to the clicked block */
