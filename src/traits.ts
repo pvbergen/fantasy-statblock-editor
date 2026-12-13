@@ -362,3 +362,25 @@ export function traitCatalog(creatures: Creature[], property: string | string[],
 		(a, b) => rank(a) - rank(b) || a.trait.name.localeCompare(b.trait.name) || a.creature.localeCompare(b.creature)
 	);
 }
+
+/**
+ * Splits "Parry - Reaction" into name and kind when the kind is one of
+ * `kinds` (case-insensitive) or, failing that, any last part after the
+ * separator that looks like one word.
+ */
+export function splitKind(name: string, kinds: string[], separator = " - "): { base: string; kind: string } {
+	// The separator with any spaces around it ("Parry -Reaction"), but not a hyphen inside a word.
+	const sep = separator.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const match = name.match(new RegExp(`^(.*\\S)\\s+${sep}\\s*(\\S.*)$`));
+	if (!match) return { base: name, kind: "" };
+	const base = match[1];
+	const kind = match[2].trim();
+	const known = kinds.find((k) => k.toLowerCase() == kind.toLowerCase());
+	if (known != null) return { base, kind };
+	return /^[\p{L}]+$/u.test(kind) && base ? { base, kind } : { base: name, kind: "" };
+}
+
+/** "Parry" + "Reaction" → "Parry - Reaction"; without a kind just the name. */
+export function joinKind(base: string, kind: string, separator = " - "): string {
+	return kind.trim() ? `${base.trimEnd()}${separator}${kind.trim()}` : base;
+}

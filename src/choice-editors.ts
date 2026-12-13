@@ -1,29 +1,40 @@
 /** Inputs with choices from the layout: `"input": "select"` and `"multiselect"` with `"options"`. */
 import { matchCase } from "./dnd5e";
-import { FieldBase, type EditorHost } from "./field-editors";
+import { FieldBase, isPlaceholder, type EditorHost } from "./field-editors";
 
 /**
- * A choice written in the casing the vault uses for this field
- * (lowercase unless the note's value differs). Numbers stay numbers.
+ * A choice written in the casing the vault uses for this field: like the
+ * note's value, else lowercase (or as in the layout with `keepCase`).
+ * Numbers stay numbers.
  */
-function vaultCase(choice: string | number, example: unknown): string | number {
+function vaultCase(choice: string | number, example: unknown, keepCase = false): string | number {
 	if (typeof choice == "number") return choice;
-	return matchCase(choice, typeof example == "string" && example.trim() ? example : "x");
+	if (typeof example == "string" && example.trim()) return matchCase(choice, example);
+	return keepCase ? choice : matchCase(choice, "x");
 }
 
 const same = (a: unknown, b: unknown) => String(a).trim().toLowerCase() == String(b).trim().toLowerCase();
 
-/** One of the layout's options; a different value in the note stays selectable. */
+/** Value of the "Other…" choice (`"other": true`). */
+const OTHER = "other";
+
+/**
+ * One of the layout's options; a different value in the note stays
+ * selectable. With `"other": true`, "Other…" takes an own value.
+ */
 export class SelectEditor extends FieldBase {
 	private select: HTMLSelectElement;
 	private values: (string | number)[] = [];
+	private otherInput: HTMLInputElement | null = null;
 
 	constructor(parent: HTMLElement, host: EditorHost, field: string) {
 		super(parent, host, field);
 		const options = this.config.options ?? [];
 		this.select = this.inputEl.createEl("select", { cls: "dropdown sbe-choice" });
 		this.select.createEl("option", { text: "—", value: "" });
-		const current = this.initial == null || typeof this.initial == "object" ? "" : this.initial;
+		// A template placeholder ("range") counts as empty.
+		const initial = this.initial;
+		const current = initial == null || typeof initial == "object" || isPlaceholder(initial, this.config) ? "" : initial;
 		let selected = "";
 		const add = (text: string, value: string | number) => {
 			const index = this.values.push(value) - 1;
@@ -32,18 +43,42 @@ export class SelectEditor extends FieldBase {
 		};
 		for (const option of options) {
 			// The note's own spelling wins over the layout's.
-			const value = current !== "" && same(option, current) ? current : vaultCase(option, current);
+			const value = current !== "" && same(option, current) ? current : vaultCase(option, current, this.config.keepCase);
 			add(String(option), value as string | number);
 		}
-		if (current !== "" && selected == "") add(String(current), current as string | number);
+		if (this.config.other) {
+			this.select.createEl("option", { text: "Other…", value: OTHER });
+			const input = this.inputEl.createEl("input", { type: "text", cls: "sbe-choice-other" });
+			input.placeholder = "Own value";
+			this.otherInput = input;
+			// A value that isn't one of the options is an own value.
+			if (current !== "" && selected == "") {
+				input.value = String(current);
+				selected = OTHER;
+			}
+			const toggle = () => input.toggle(this.select.value == OTHER);
+			this.select.addEventListener("change", () => {
+				toggle();
+				if (this.select.value == OTHER) input.focus();
+			});
+			toggle();
+		} else if (current !== "" && selected == "") {
+			add(String(current), current as string | number);
+		}
 		this.select.value = selected;
+		this.otherInput?.toggle(selected == OTHER);
 		this.finish();
 	}
 
 	protected read(): unknown {
-		if (this.select.value == "") {
-			// Nothing chosen: keep an empty value as it was ("" or null).
-			return this.initial == null || this.initial === "" ? this.initial : undefined;
+		if (this.select.value == OTHER && this.otherInput) {
+			const text = this.otherInput.value.trim();
+			if (text) return String(this.initial ?? "").trim() == text ? this.initial : text;
+		}
+		if (this.select.value == "" || this.select.value == OTHER) {
+			// Nothing chosen: keep an empty value (or placeholder) as it was.
+			const empty = this.initial == null || this.initial === "" || isPlaceholder(this.initial, this.config);
+			return empty ? this.initial : undefined;
 		}
 		return this.values[Number(this.select.value)];
 	}
@@ -100,7 +135,7 @@ export class MultiSelectEditor extends FieldBase {
 			chip.addEventListener("click", (evt) => {
 				evt.preventDefault();
 				if (this.has(value)) this.selected = this.selected.filter((t) => !same(t, value));
-				else this.selected.push(String(vaultCase(value, example)));
+				else this.selected.push(String(vaultCase(value, example, this.config.keepCase)));
 				this.draw();
 			});
 		}

@@ -117,16 +117,17 @@ export class ImagePicker extends FuzzySuggestModal<TFile> {
 	}
 }
 
-/** Picks an entry (trait, action, …) of another creature to copy. */
+/** Picks an entry (trait, action, …) of another creature or item to copy. */
 export class TraitPicker extends FuzzySuggestModal<CatalogTrait> {
 	constructor(
 		app: App,
 		private readonly items: CatalogTrait[],
 		label: string,
+		noun: string,
 		private readonly onPick: (item: CatalogTrait) => void
 	) {
 		super(app);
-		this.setPlaceholder(`Search ${label} of other creatures by name, creature or list`);
+		this.setPlaceholder(`Search ${label} of other ${noun}s by name, ${noun} or list`);
 		loadMoreOnScroll(this);
 	}
 

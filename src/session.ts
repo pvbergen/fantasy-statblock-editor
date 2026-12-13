@@ -9,10 +9,8 @@ import { blockConfig, FieldSettings, layoutConfig } from "./config";
 import { blockLabel, editableFields, fieldLabel, findBlock, hasValue, hiddenBlocks } from "./fields";
 import { BlockEditor } from "./block-editor";
 import type { Creature, Layout, LayoutBlock, StatblockRenderContext } from "./types";
+import type { EntryKind } from "./kinds";
 import { applyChanges } from "./values";
-
-/** Code block parameters that select what is rendered, not data. */
-const SELECTOR_PARAMS = new Set(["creature", "monster", "layout", "statblock", "note"]);
 
 export interface CreatureData {
 	/**
@@ -69,7 +67,8 @@ export class EditSession {
 	constructor(
 		readonly plugin: StatblockEditorPlugin,
 		readonly context: StatblockRenderContext,
-		readonly sources: DataSources
+		readonly sources: DataSources,
+		readonly kind: EntryKind
 	) {
 		const { containerEl } = context;
 		containerEl.addClass("sbe-editing");
@@ -84,11 +83,17 @@ export class EditSession {
 	}
 
 	get name() {
-		return String(this.context.params.creature ?? this.context.params.monster ?? this.context.name);
+		const { params } = this.context;
+		return String(params.creature ?? params.monster ?? params.item ?? this.context.name);
 	}
 
 	get layouts(): Layout[] {
-		return this.plugin.api?.getLayouts?.("monster") ?? [this.context.layout];
+		return this.kind.layouts() ?? [this.context.layout];
+	}
+
+	/** Code block parameters that select what is rendered, not data. */
+	private isSelector(key: string) {
+		return this.kind.selectors.includes(key);
 	}
 
 	private renderToolbar() {
@@ -115,7 +120,8 @@ export class EditSession {
 
 	/** Editor settings of the layout (or the default system's preset) and of a block. */
 	fieldSettings(block: LayoutBlock): FieldSettings {
-		return new FieldSettings(layoutConfig(this.context.layout, this.plugin.settings.defaultSystem || null), blockConfig(block));
+		const layout = layoutConfig(this.context.layout, this.plugin.settings.defaultSystem || null, this.kind.id);
+		return new FieldSettings(layout, blockConfig(block));
 	}
 
 	fieldLabel(field: string, block: LayoutBlock): string {
@@ -128,7 +134,7 @@ export class EditSession {
 
 	/** Does the code block define fields (more than which creature and layout)? */
 	private hasBlockData(): boolean {
-		return Object.keys(this.context.params ?? {}).some((k) => !SELECTOR_PARAMS.has(k));
+		return Object.keys(this.context.params ?? {}).some((k) => !this.isSelector(k));
 	}
 
 	/** The note links and images are relative to. */
@@ -139,7 +145,7 @@ export class EditSession {
 	/** The code block's data as last read, to notice changes made meanwhile. */
 	private loadedBlock: string | null = null;
 
-	/** Reads the code block's fields (all keys, including `creature`/`layout`). */
+	/** Reads the code block's fields (all keys, including `creature`/`item`/`layout`). */
 	private async readBlock(): Promise<Record<string, unknown> | null> {
 		const file = this.sources.block;
 		const section = this.context.getSection?.();
@@ -159,7 +165,6 @@ export class EditSession {
 
 	/** Reads the creature fresh from its note and code block (the bestiary may lag behind). */
 	async loadData(): Promise<CreatureData> {
-		const api = this.plugin.api;
 		const { note } = this.sources;
 		let base: Creature = {};
 		if (note) {
@@ -167,18 +172,19 @@ export class EditSession {
 			base = ((info.exists ? parseYaml(info.frontmatter) : null) ?? {}) as Creature;
 		} else {
 			// Not editable (e.g. a book creature): it's what the code block builds on.
-			const ref = this.context.params.creature ?? this.context.params.monster;
-			if (ref) base = { ...(api?.getCreatureFromBestiary?.(String(ref)) ?? {}) };
+			const { params } = this.context;
+			const ref = params.creature ?? params.monster ?? params.item;
+			if (ref) base = { ...(this.kind.get(String(ref)) ?? {}) };
 		}
 		const rawBlock = await this.readBlock();
 		this.loadedBlock = rawBlock ? JSON.stringify(rawBlock) : null;
 		const fromBlock = (source: Record<string, unknown>) =>
-			Object.fromEntries(Object.entries(source).filter(([k]) => !SELECTOR_PARAMS.has(k)));
+			Object.fromEntries(Object.entries(source).filter(([k]) => !this.isSelector(k)));
 		const block = rawBlock ? fromBlock(rawBlock) : null;
 		const params = block ? {} : fromBlock(this.context.params ?? {});
 		// Like Fantasy Statblocks: the code block's fields lie on top of the creature.
 		const top = { ...base, ...(block ?? {}), ...params } as Creature;
-		const chain = api?.getExtensions?.(top) ?? [top];
+		const chain = this.kind.extensions(top);
 		const ancestors = [...(note || !Object.keys(base).length ? [] : [base]), ...chain.slice(1)];
 		const own = { ...(note ? base : {}), ...(block ?? {}) } as Creature;
 		const below = note && block ? Object.fromEntries(Object.keys(block).filter((k) => k in base).map((k) => [k, base[k]])) : {};

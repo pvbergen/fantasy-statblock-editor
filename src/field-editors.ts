@@ -4,7 +4,17 @@ import type { FieldConfig } from "./config";
 import { ABILITY_KEYS, ABILITY_NAMES, checkAverages, placeholdersIn, signed } from "./dnd5e";
 import { hasValue } from "./fields";
 import type { CreatureData } from "./session";
-import { canSwap, isFixed, planTraitRows, resolveTraits, rowsFor, type Trait, type TraitRow } from "./traits";
+import {
+	canSwap,
+	isFixed,
+	joinKind,
+	planTraitRows,
+	resolveTraits,
+	rowsFor,
+	splitKind,
+	type Trait,
+	type TraitRow
+} from "./traits";
 import { linkSpellEntries, type SpellIndex } from "./spells";
 import type { Creature, LayoutBlock } from "./types";
 import {
@@ -61,7 +71,9 @@ export interface EditorHost {
 	chooseImage(field: string, onPick: (value: string) => void): void;
 	/** Preview URL of an image value, or null. */
 	imageUrl(value: string): string | null;
-	/** Opens a search over this list's entries in other creatures; false if there's no bestiary. */
+	/** "creature" or "item", in texts. */
+	readonly noun: string;
+	/** Opens a search over this list's entries in other creatures (items); false if there are none. */
 	chooseTrait(field: string, onPick: (trait: Trait) => void): boolean;
 }
 
@@ -83,6 +95,13 @@ export interface Hint {
 	text: string;
 	warn?: boolean;
 	action?: { label: string; run: () => void };
+}
+
+/** Is a value one of a field's template placeholders (`"placeholders"` in the layout)? */
+export function isPlaceholder(value: unknown, config: FieldConfig): boolean {
+	if (typeof value != "string" || !value.trim()) return false;
+	const text = value.trim().toLowerCase();
+	return (config.placeholders ?? []).some((p) => p.trim().toLowerCase() == text);
 }
 
 /** Hints about dice averages and template leftovers in a text. */
@@ -210,7 +229,7 @@ export abstract class FieldBase implements FieldEditor {
 			field in data.params
 				? "Set in the code block; change it there."
 				: field == "name" && !(data.block && "name" in data.block)
-					? "Code blocks refer to the creature by its name; rename it in the frontmatter."
+					? `Code blocks refer to the ${host.noun} by its name; rename it in the frontmatter.`
 					: null;
 		this.config = host.config(field);
 		this.el = fieldHeader(parent, data, field, host.label(field), (reset) => {
@@ -248,9 +267,23 @@ export abstract class FieldBase implements FieldEditor {
 		return [];
 	}
 
+	/** Is the value one of the layout's template placeholders (`"placeholders"`)? */
+	protected isPlaceholder(value: unknown): boolean {
+		return isPlaceholder(value, this.config);
+	}
+
 	refresh() {
-		// Read-only fields keep the helper's notes, without actions.
 		const hints = this.hints();
+		const text = this.text();
+		if (this.isPlaceholder(text) && !hints.some((h) => h.text.startsWith("Template placeholder"))) {
+			const self = this as FieldEditor;
+			hints.unshift({
+				text: `Template placeholder: ${text.trim()}`,
+				warn: true,
+				action: self.setValue ? { label: "Clear", run: () => self.setValue!("") } : undefined
+			});
+		}
+		// Read-only fields keep the helper's notes, without actions.
 		renderHints(this.hintsEl, this.readonly ? hints.filter((h) => !h.action) : hints);
 	}
 
@@ -609,9 +642,34 @@ export class TraitListEditor implements FieldEditor {
 			rowEl.toggleClass("is-target", i === target);
 			const head = rowEl.createDiv("sbe-trait-head");
 			const name = head.createEl("input", { type: "text", cls: "sbe-trait-name" });
-			name.value = row.trait.name;
 			name.placeholder = "Name";
-			name.addEventListener("input", () => (row.trait.name = name.value));
+			// With kinds (Daggerheart: Passive, Action, Reaction), the kind is a dropdown and part of the name.
+			const { kinds, kindSeparator } = this.host.config(this.field);
+			let kindSelect: HTMLSelectElement | null = null;
+			if (kinds?.length) {
+				const parts = splitKind(row.trait.name, kinds, kindSeparator);
+				name.value = parts.base;
+				kindSelect = head.createEl("select", { cls: "dropdown sbe-trait-kind" });
+				kindSelect.createEl("option", { text: "—", value: "" });
+				const options = kinds.some((k) => k.toLowerCase() == parts.kind.toLowerCase()) || !parts.kind ? kinds : [...kinds, parts.kind];
+				for (const kind of options) kindSelect.createEl("option", { text: kind, value: kind });
+				kindSelect.value = options.find((k) => k.toLowerCase() == parts.kind.toLowerCase()) ?? "";
+				const select = kindSelect;
+				const update = () => {
+					const current = splitKind(row.trait.name, kinds, kindSeparator);
+					// The note's spelling of an unchanged kind stays.
+					const kind = current.kind.toLowerCase() == select.value.toLowerCase() ? current.kind : select.value;
+					row.trait.name = joinKind(name.value, kind, kindSeparator);
+				};
+				name.addEventListener("input", update);
+				select.addEventListener("change", () => {
+					update();
+					select.dispatchEvent(new Event("input", { bubbles: true }));
+				});
+			} else {
+				name.value = row.trait.name;
+				name.addEventListener("input", () => (row.trait.name = name.value));
+			}
 			const origin = head.createSpan("sbe-trait-origin");
 			if (!row.origin) origin.setText("new");
 			else if (!row.origin.own) {
@@ -651,6 +709,9 @@ export class TraitListEditor implements FieldEditor {
 				const hints = textHints(String(row.trait.desc ?? ""), this.field, this.host, (v) => setInput(desc, v));
 				const leftovers = placeholdersIn(row.trait.name);
 				if (leftovers.length) hints.push({ text: `Template placeholder: ${leftovers.join(", ")}`, warn: true });
+				if (kindSelect && !kindSelect.value && row.trait.name.trim()) {
+					hints.push({ text: `No kind (${kinds!.join(", ")})`, warn: true });
+				}
 				renderHints(hintsEl, hints);
 			};
 			this.rowHints.push(update);
@@ -658,6 +719,7 @@ export class TraitListEditor implements FieldEditor {
 			if (row.deleted || fixed) {
 				name.disabled = true;
 				desc.disabled = true;
+				if (kindSelect) kindSelect.disabled = true;
 			}
 			if (fixed) {
 				rowEl.addClass("is-fixed");
@@ -675,7 +737,7 @@ export class TraitListEditor implements FieldEditor {
 			list.querySelector<HTMLInputElement>(".sbe-trait.is-target .sbe-trait-name")?.focus();
 		});
 		if (!(this.field in this.host.data.params)) {
-			const copy = buttons.createEl("button", { text: "Add from another creature…", cls: "sbe-add" });
+			const copy = buttons.createEl("button", { text: `Add from another ${this.host.noun}…`, cls: "sbe-add" });
 			copy.addEventListener("click", (evt) => {
 				evt.preventDefault();
 				const opened = this.host.chooseTrait(this.field, (trait) => {
@@ -687,7 +749,7 @@ export class TraitListEditor implements FieldEditor {
 					target?.scrollIntoView({ block: "nearest" });
 					this.listEl.dispatchEvent(new Event("input", { bubbles: true }));
 				});
-				if (!opened) new Notice("No other creatures found in the bestiary.");
+				if (!opened) new Notice(`No other ${this.host.noun}s with entries found.`);
 			});
 		}
 	}
@@ -798,8 +860,9 @@ export function scoreModifier(code: string | null | undefined, creature: Creatur
 	if (code && code.trim()) {
 		try {
 			const body = code.includes("return") ? code : `return ${code}`;
-			const fn = new Function("stat", "monster", body) as (stat: number, monster: Creature) => number;
-			calc = (score) => fn(score, creature);
+			// Layout code sees the entry as `monster` (and `item` in item layouts).
+			const fn = new Function("stat", "monster", "item", body) as (stat: number, monster: Creature, item: Creature) => number;
+			calc = (score) => fn(score, creature, creature);
 		} catch {
 			return null;
 		}

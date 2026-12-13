@@ -12,6 +12,8 @@
  */
 import dnd5ePreset from "../presets/dnd5e.json";
 import daggerheartPreset from "../presets/daggerheart.json";
+import dnd5eItemPreset from "../presets/dnd5e-item.json";
+import daggerheartItemPreset from "../presets/daggerheart-item.json";
 import type { Layout, LayoutBlock } from "./types";
 
 /** How the editor shows and helps with one frontmatter field. */
@@ -26,6 +28,20 @@ export interface FieldConfig {
 	input?: string;
 	/** Choices of select and multiselect. Numbers are written as numbers. */
 	options?: (string | number)[];
+	/**
+	 * select, multiselect: write new choices as the options are written
+	 * ("Very Close"), not lowercase. A note's own spelling is always kept.
+	 */
+	keepCase?: boolean;
+	/** Template values that count as empty and are flagged (e.g. "range", "X/Y"). */
+	placeholders?: string[];
+	/**
+	 * traits: kinds of entries, written after the name ("Parry - Reaction");
+	 * the editor shows them as a dropdown.
+	 */
+	kinds?: string[];
+	/** traits: between name and kind (default " - "). */
+	kindSeparator?: string;
 	/** Multiselect: own values can be added. */
 	other?: boolean;
 	/** image: folder to pick from; spells: folder with the notes to link. */
@@ -56,19 +72,26 @@ export interface BlockConfig {
 	fields?: Record<string, FieldConfig>;
 }
 
+/** Defaults per system; item layouts use `<system>-item`. */
 export const PRESETS: Record<string, EditorConfig> = {
 	dnd5e: dnd5ePreset as EditorConfig,
-	daggerheart: daggerheartPreset as EditorConfig
+	daggerheart: daggerheartPreset as EditorConfig,
+	"dnd5e-item": dnd5eItemPreset as EditorConfig,
+	"daggerheart-item": daggerheartItemPreset as EditorConfig
 };
 
 export type ConfiguredLayout = Layout & { editor?: EditorConfig };
 export type ConfiguredBlock = LayoutBlock & { editor?: BlockConfig };
 
-/** The layout's editor settings, or the preset of `fallback` if it has none. */
-export function layoutConfig(layout: Layout, fallback: string | null): EditorConfig {
+/**
+ * The layout's editor settings, or the preset of `fallback` if it has none
+ * (`<fallback>-item` for item layouts).
+ */
+export function layoutConfig(layout: Layout, fallback: string | null, kind = "monster"): EditorConfig {
 	const own = (layout as ConfiguredLayout).editor;
 	if (own && typeof own == "object") return own;
-	return (fallback && PRESETS[fallback]) || {};
+	if (!fallback) return {};
+	return (kind == "monster" ? PRESETS[fallback] : PRESETS[`${fallback}-${kind}`]) ?? {};
 }
 
 /** Settings of every field shown for a block: layout settings, then the block's. */

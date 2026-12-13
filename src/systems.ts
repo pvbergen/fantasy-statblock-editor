@@ -7,6 +7,8 @@
  * its helpers in HELPERS and its inputs in INPUTS, all prefixed with its id.
  */
 import { SavesEditor, SkillsEditor } from "./dnd-editors";
+import { ExperiencesEditor } from "./dh-editors";
+import { damageProblem, signedModifier, thresholdsProblem } from "./daggerheart";
 import {
 	hitDiceCount,
 	hitDiceFor,
@@ -38,7 +40,7 @@ export const SYSTEMS: Record<string, GameSystem> = {
 		averages: true,
 		rules: (host) => ({ mods: modifiers(host.valueOf("stats")), pb: proficiencyBonus(host.valueOf("cr")) })
 	},
-	// No calculations yet; the preset sets inputs and labels for dh_* fields.
+	// No calculations (stats stay the author's); checks of how values are written.
 	daggerheart: { id: "daggerheart", label: "Daggerheart", averages: false }
 };
 
@@ -49,12 +51,27 @@ export type InputFactory = (parent: HTMLElement, host: EditorHost, field: string
 
 export const INPUTS: Record<string, InputFactory> = {
 	"dnd5e.saves": (parent, host, field) => new SavesEditor(parent, host, field),
-	"dnd5e.skills": (parent, host, field) => new SkillsEditor(parent, host, field)
+	"dnd5e.skills": (parent, host, field) => new SkillsEditor(parent, host, field),
+	"daggerheart.experiences": (parent, host, field) => new ExperiencesEditor(parent, host, field)
 };
 
 const norm = (s: string) => s.replace(/\s+/g, "");
 
+const problem = (text: string | null): Hint[] => (text ? [{ text, warn: true }] : []);
+
 export const HELPERS: Record<string, Helper> = {
+	/** Major/Severe thresholds written as "8/15" (or "None"). */
+	"daggerheart.thresholds": (text) => problem(thresholdsProblem(text)),
+
+	/** Damage with dice and type: "2d6+3 phy". */
+	"daggerheart.damage": (text) => problem(damageProblem(text)),
+
+	/** Attack modifiers with a sign: "+2". */
+	"daggerheart.attackModifier": (text, _host, apply) => {
+		const signed = signedModifier(text);
+		return signed ? [{ text: `Written with a sign: ${signed}`, action: { label: "Use", run: () => apply(signed) } }] : [];
+	},
+
 	/** Average and range from the hit dice. */
 	"dnd5e.hitPoints": (text, host, apply) => {
 		const hp = hitPointsFrom(host.valueOf("hit_dice"));
